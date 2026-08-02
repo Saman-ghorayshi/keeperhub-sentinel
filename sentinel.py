@@ -168,6 +168,46 @@ async def observe(session, cfg, mock=False, event=None):
 
 # ── decide ──
 
+GAS_COST = {"supply": 80000, "withdraw": 75000, "transfer": 21000}
+
+
+def compare_actions(cfg, observation):
+    """Pick the cheapest action that helps HF, ranked by gas cost.
+
+    Returns the action dict with a rationale string. If nothing
+    is configured or affordable, returns noop.
+    """
+    wallet_bal = observation.get("native_balance_eth", 0) or 0
+    # estimate gas cost in ETH for each candidate action
+    # ponytail: fixed gas estimates, real gas oracle goes here if throughput matters
+    candidates = []
+    if cfg.get("supply_asset"):
+        candidates.append("supply")
+    if cfg.get("withdraw_asset"):
+        candidates.append("withdraw")
+    if cfg.get("transfer_recipient"):
+        candidates.append("transfer")
+
+    if not candidates:
+        return None
+
+    # filter by affordability: wallet must have enough for the gas
+    affordable = []
+    for action in candidates:
+        gas_eth = GAS_COST.get(action, 80000) / 1e9  # gas * 1 gwei / 1e9
+        if wallet_bal >= gas_eth or wallet_bal == 0:
+            affordable.append(action)
+
+    if not affordable:
+        return None
+
+    # cheapest gas wins
+    ranked = sorted(affordable, key=lambda a: GAS_COST.get(a, 80000))
+    best = ranked[0]
+    rationale = f"{best} picked (gas={GAS_COST[best]}), alternatives: {', '.join(ranked[1:]) or 'none'}"
+    return {"action": best, "rationale": rationale, "candidates": ranked}
+
+
 def decide(observation, cfg):
     """Decide what action to take based on the observation."""
     hf = observation["health_factor"]
@@ -186,6 +226,13 @@ def decide(observation, cfg):
         return {"action": "noop", "rationale": f"event: {event_name}, no action configured"}
 
     if hf < threshold:
+        # cost-optimized path: compare available actions by gas cost
+        if cfg.get("enable_cost_optimization"):
+            best = compare_actions(cfg, observation)
+            if best:
+                return best
+            return {"action": "noop", "rationale": f"HF {hf:.4f} < {threshold} but no affordable action"}
+
         if cfg.get("supply_asset"):
             return {"action": "supply", "rationale": f"HF {hf:.4f} < {threshold}"}
         if cfg.get("withdraw_asset"):
