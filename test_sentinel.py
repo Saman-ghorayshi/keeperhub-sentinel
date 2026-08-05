@@ -566,3 +566,66 @@ def test_dynamic_cooldown_high_gas():
 def test_dynamic_cooldown_extreme_gas():
     # 1000 gwei → capped at 5x → 600
     assert sentinel.dynamic_cooldown(120, 1000) == 600
+
+
+# ── cost-optimized decision ──
+
+def test_compare_actions_prefers_cheaper_gas():
+    cfg = {"supply_asset": "0x" + "a" * 40, "withdraw_asset": "0x" + "b" * 40,
+           "transfer_recipient": "0x" + "c" * 40}
+    obs = {"native_balance_eth": 0.01, "health_factor": 1.2}
+    best = sentinel.compare_actions(cfg, obs)
+    # transfer is cheapest (21000), should win
+    assert best["action"] == "transfer"
+
+
+def test_compare_actions_skips_unaffordable_action():
+    cfg = {"supply_asset": "0x" + "a" * 40}
+    obs = {"native_balance_eth": 0}  # zero balance → treated as can't afford
+    best = sentinel.compare_actions(cfg, obs)
+    assert best is None
+
+
+def test_compare_actions_returns_rationale():
+    cfg = {"supply_asset": "0x" + "a" * 40, "withdraw_asset": "0x" + "b" * 40}
+    obs = {"native_balance_eth": 0.05, "health_factor": 1.1}
+    best = sentinel.compare_actions(cfg, obs)
+    assert "rationale" in best
+    assert "gas=" in best["rationale"]
+    assert "candidates" in best
+
+
+def test_decide_uses_comparison_on_breach():
+    cfg = {"kill_switch": False, "threshold": 1.5, "enable_cost_optimization": True,
+           "supply_asset": "0x" + "a" * 40, "withdraw_asset": "0x" + "b" * 40}
+    obs = {"health_factor": 1.2, "native_balance_eth": 0.05}
+    d = sentinel.decide(obs, cfg)
+    # withdraw (75000) is cheaper than supply (80000)
+    assert d["action"] == "withdraw"
+    assert "gas=" in d["rationale"]
+
+
+def test_decide_noop_when_no_affordable_action():
+    cfg = {"kill_switch": False, "threshold": 1.5, "enable_cost_optimization": True,
+           "supply_asset": "0x" + "a" * 40}
+    obs = {"health_factor": 1.0, "native_balance_eth": 0}
+    d = sentinel.decide(obs, cfg)
+    assert d["action"] == "noop"
+    assert "no affordable" in d["rationale"]
+
+
+def test_compare_actions_supply_vs_withdraw_picks_withdraw():
+    cfg = {"supply_asset": "0x" + "a" * 40, "withdraw_asset": "0x" + "b" * 40}
+    obs = {"native_balance_eth": 0.1, "health_factor": 1.3}
+    best = sentinel.compare_actions(cfg, obs)
+    assert best["action"] == "withdraw"  # 75000 < 80000
+
+
+def test_decide_cost_opt_off_falls_back_to_supply():
+    cfg = {"kill_switch": False, "threshold": 1.5, "enable_cost_optimization": False,
+           "supply_asset": "0x" + "a" * 40, "withdraw_asset": "0x" + "b" * 40}
+    obs = {"health_factor": 1.2, "native_balance_eth": 0.05}
+    d = sentinel.decide(obs, cfg)
+    # without cost opt, supply is checked first (existing behavior)
+    assert d["action"] == "supply"
+    assert "gas=" not in d.get("rationale", "")

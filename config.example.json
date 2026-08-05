@@ -11,6 +11,7 @@
   "recipient_allowlist": [],
   "supply_asset": "",
   "supply_amount": "1000000",
+  "enable_cost_optimization": true,
   "withdraw_asset": "",
   "withdraw_amount": "1000000",
   "transfer_recipient": "",
