@@ -4,6 +4,8 @@ x402 is KeeperHub's pay-per-execution protocol. Clients send a POST to /run
 with a payment header (X-Payment) and an optional event body. The server
 validates payment, runs a sentinel cycle, and returns the audit record.
 
+Also serves a web dashboard at GET / and a JSON status API at GET /api/status.
+
 Usage:
     python server.py [--port PORT] [--mock]
 
@@ -15,9 +17,12 @@ import json
 import os
 import sys
 from http.server import HTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sentinel
+
+DASHBOARD_PATH = Path(os.path.dirname(os.path.abspath(__file__))) / "dashboard.html"
 
 
 class X402Handler(BaseHTTPRequestHandler):
@@ -35,6 +40,12 @@ class X402Handler(BaseHTTPRequestHandler):
         self.send_header("X-Powered-By", "sentinel-x402/1.0")
         self.end_headers()
         self.wfile.write(json.dumps(body, default=str).encode())
+
+    def _send_html(self, code, html):
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        self.wfile.write(html.encode())
 
     def do_POST(self):
         if self.path != "/run":
@@ -67,18 +78,78 @@ class X402Handler(BaseHTTPRequestHandler):
             self._send_json(500, {"error": str(e)})
 
     def do_GET(self):
-        if self.path != "/status":
-            self._send_json(404, {"error": "only /status"})
+        if self.path == "/":
+            self._serve_dashboard()
             return
-        entries = sentinel.audit_list(sentinel.AUDIT_PATH, 20)
-        self._send_json(200, {"entries": entries, "count": len(entries)})
+
+        if self.path == "/api/status":
+            self._serve_api_status()
+            return
+
+        if self.path == "/status":
+            # legacy endpoint — keep for backward compat
+            entries = sentinel.audit_list(sentinel.AUDIT_PATH, 20)
+            self._send_json(200, {"entries": entries, "count": len(entries)})
+            return
+
+        self._send_json(404, {"error": "only / or /api/status"})
+
+    def _serve_dashboard(self):
+        if DASHBOARD_PATH.exists():
+            self._send_html(200, DASHBOARD_PATH.read_text())
+        else:
+            self._send_html(404, "<h1>dashboard.html not found</h1>")
+
+    def _serve_api_status(self):
+        cfg = sentinel.load_config()
+        log_path = sentinel.AUDIT_PATH
+
+        # pull the most recent observation from audit trail
+        entries = sentinel.audit_list(log_path, 50)
+        latest_obs = None
+        for e in reversed(entries):
+            if e.get("observation"):
+                latest_obs = e["observation"]
+                break
+
+        # find the proof tx (most recent successful tx with a real hash)
+        proof_tx = None
+        for e in reversed(entries):
+            if e.get("outcome") == "success" and e.get("tx_hash", "").startswith("0x"):
+                if not e["tx_hash"].startswith("0xMOCK"):
+                    proof_tx = e["tx_hash"]
+                    break
+
+        # determine agent statuses from recent audit entries
+        hg_status = "idle"
+        gg_status = "idle"
+        for e in reversed(entries[-20:]):
+            if e.get("agent") == "gas_guardian":
+                gg_status = "running" if e.get("outcome") == "success" else "idle"
+            elif e.get("outcome") in ("success", "blocked", "noop") and e.get("trigger"):
+                hg_status = "running"
+
+        status = {
+            "wallet": cfg.get("wallet_address", ""),
+            "network": cfg.get("network", ""),
+            "health_factor": latest_obs.get("health_factor") if latest_obs else None,
+            "total_collateral_eth": latest_obs.get("total_collateral_eth", 0) if latest_obs else 0,
+            "total_debt_eth": latest_obs.get("total_debt_eth", 0) if latest_obs else 0,
+            "agents": {
+                "health_guardian": hg_status,
+                "gas_guardian": gg_status,
+            },
+            "recent_audit": entries[-20:],
+            "proof_tx": proof_tx,
+        }
+        self._send_json(200, status)
 
 
 def main():
     port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 8420
     server = HTTPServer(("127.0.0.1", port), X402Handler)
     print(f"Sentinel x402 API on http://127.0.0.1:{port}")
-    print("Endpoints: POST /run  GET /status")
+    print("Endpoints: POST /run  GET /  GET /api/status  GET /status")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
