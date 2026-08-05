@@ -629,3 +629,73 @@ def test_decide_cost_opt_off_falls_back_to_supply():
     # without cost opt, supply is checked first (existing behavior)
     assert d["action"] == "supply"
     assert "gas=" not in d.get("rationale", "")
+
+
+# ── multi-agent config structure ──
+
+def test_load_config_flat_env_backward_compat(tmp_path):
+    # old style: flat JSON, no nested sections — must still work
+    path = tmp_path / "cfg.json"
+    path.write_text(json.dumps({
+        "threshold": 1.2, "network": "1", "wallet_address": "0x" + "a" * 40,
+        "supply_asset": "0x" + "b" * 40,
+    }))
+    cfg = sentinel.load_config(str(path))
+    assert cfg["threshold"] == 1.2
+    assert cfg["network"] == "1"
+    assert cfg["wallet_address"] == "0x" + "a" * 40
+    assert cfg["supply_asset"] == "0x" + "b" * 40
+    # default kill_switch still applies (not in flat config)
+    assert cfg["kill_switch"] is False
+
+
+def test_load_config_nested_json(tmp_path):
+    # new style: nested health_guardian + gas_guardian + policy
+    path = tmp_path / "cfg.json"
+    path.write_text(json.dumps({
+        "network": "11155111",
+        "wallet_address": "0x" + "a" * 40,
+        "health_guardian": {
+            "threshold": 1.3, "poll_interval": 30, "enable_cost_optimization": True,
+            "supply_asset": "0x" + "b" * 40,
+        },
+        "gas_guardian": {"gas_threshold_wei": "700000000000000"},
+        "policy": {"kill_switch": True, "max_amount_wei": "5000000000000000"},
+    }))
+    cfg = sentinel.load_config(str(path))
+    assert cfg["threshold"] == 1.3
+    assert cfg["poll_interval"] == 30
+    assert cfg["enable_cost_optimization"] is True
+    assert cfg["supply_asset"] == "0x" + "b" * 40
+    assert cfg["kill_switch"] is True
+    assert cfg["max_amount_wei"] == "5000000000000000"
+    assert cfg["network"] == "11155111"
+
+
+def test_load_config_missing_agent_section_defaults(tmp_path):
+    # nested format but no health_guardian section — defaults must hold
+    path = tmp_path / "cfg.json"
+    path.write_text(json.dumps({
+        "network": "1", "wallet_address": "0x" + "a" * 40,
+        "gas_guardian": {"gas_threshold_wei": "700000000000000"},
+        "policy": {"kill_switch": False},
+    }))
+    cfg = sentinel.load_config(str(path))
+    # health_guardian not present → defaults stay
+    assert cfg["threshold"] == 1.5
+    assert cfg["poll_interval"] == 60
+    assert cfg["kill_switch"] is False
+
+
+def test_config_validation_both_agents(tmp_path):
+    # sentinel validates its own config with values pulled from nested format
+    path = tmp_path / "cfg.json"
+    path.write_text(json.dumps({
+        "network": "1", "wallet_address": "0x" + "a" * 40,
+        "health_guardian": {"threshold": 1.5, "enable_cost_optimization": True},
+        "gas_guardian": {"gas_threshold_wei": "500000000000000"},
+        "policy": {"kill_switch": False, "max_retries": 3},
+    }))
+    cfg = sentinel.load_config(str(path))
+    sentinel.validate_config(cfg)  # should not raise
+
