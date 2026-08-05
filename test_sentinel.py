@@ -699,3 +699,109 @@ def test_config_validation_both_agents(tmp_path):
     cfg = sentinel.load_config(str(path))
     sentinel.validate_config(cfg)  # should not raise
 
+
+# ── onchain intent commitment ──
+
+def test_intent_hash_deterministic():
+    h1 = sentinel.compute_intent_hash("supply", "1000", "0xabc", 1234567890)
+    h2 = sentinel.compute_intent_hash("supply", "1000", "0xabc", 1234567890)
+    assert h1 == h2
+    assert len(h1) == 64  # sha3_256 hex
+
+
+def test_intent_hash_different_inputs():
+    h1 = sentinel.compute_intent_hash("supply", "1000", "0xabc", 1234567890)
+    h2 = sentinel.compute_intent_hash("withdraw", "1000", "0xabc", 1234567890)
+    h3 = sentinel.compute_intent_hash("supply", "2000", "0xabc", 1234567890)
+    h4 = sentinel.compute_intent_hash("supply", "1000", "0xdef", 1234567890)
+    h5 = sentinel.compute_intent_hash("supply", "1000", "0xabc", 9876543210)
+    assert all(h != h1 for h in [h2, h3, h4, h5])
+
+
+def test_verify_intent_match():
+    h = sentinel.compute_intent_hash("supply", "1000", "0xabc", 1234567890)
+    assert sentinel.verify_intent(h, "supply", "1000", "0xabc", 1234567890) is True
+
+
+def test_verify_intent_mismatch():
+    h = sentinel.compute_intent_hash("supply", "1000", "0xabc", 1234567890)
+    assert sentinel.verify_intent(h, "withdraw", "1000", "0xabc", 1234567890) is False
+
+
+def test_intent_logged_before_execution(tmp_path):
+    log = tmp_path / "audit.jsonl"
+    cfg = {"network": "1", "wallet_address": "0x" + "a" * 40, "threshold": 1.5,
+           "kill_switch": False, "supply_asset": "0x" + "b" * 40, "supply_amount": "1000",
+           "max_amount_wei": "1000000", "cooldown_seconds": 0,
+           "chain_allowlist": ["1"], "recipient_allowlist": [], "max_retries": 1,
+           "withdraw_asset": "", "transfer_recipient": "", "enable_cost_optimization": False}
+    record = asyncio.run(sentinel.run_cycle(None, cfg, log, trigger="manual", mock=True))
+
+    entries = sentinel.audit_list(log, limit=10)
+    # there should be at least 2 entries: the intent_pending then the result
+    assert len(entries) >= 2
+    # the first (or an earlier) entry should be the intent_pending
+    intent_entry = [e for e in entries if e.get("outcome") == "intent_pending"]
+    assert len(intent_entry) == 1
+    assert intent_entry[0]["intent"] == "pending"
+    assert "intent_hash" in intent_entry[0]
+    assert intent_entry[0]["action"] == "supply"
+    assert intent_entry[0]["amount"] == "1000"
+    assert intent_entry[0]["target"] == "0x" + "b" * 40
+
+
+def test_intent_verified_on_success(tmp_path):
+    log = tmp_path / "audit.jsonl"
+    cfg = {"network": "1", "wallet_address": "0x" + "a" * 40, "threshold": 1.5,
+           "kill_switch": False, "supply_asset": "0x" + "b" * 40, "supply_amount": "1000",
+           "max_amount_wei": "1000000", "cooldown_seconds": 0,
+           "chain_allowlist": ["1"], "recipient_allowlist": [], "max_retries": 1,
+           "withdraw_asset": "", "transfer_recipient": "", "enable_cost_optimization": False}
+    record = asyncio.run(sentinel.run_cycle(None, cfg, log, trigger="manual", mock=True))
+
+    assert record["outcome"] == "success"
+    assert record["intent_verified"] is True
+    assert "intent_hash" in record
+    assert len(record["intent_hash"]) == 64
+
+
+def test_intent_not_verified_on_failure(tmp_path):
+    log = tmp_path / "audit.jsonl"
+    cfg = {"network": "1", "wallet_address": "0x" + "a" * 40, "threshold": 1.5,
+           "kill_switch": False, "supply_asset": "0x" + "b" * 40, "supply_amount": "1000",
+           "max_amount_wei": "1000000", "cooldown_seconds": 0,
+           "chain_allowlist": ["1"], "recipient_allowlist": [], "max_retries": 1,
+           "withdraw_asset": "", "transfer_recipient": "", "enable_cost_optimization": False}
+    # patch execute to fail
+    with patch("sentinel.execute_action", new=AsyncMock(return_value={"outcome": "failed", "error": "rpc down"})):
+        record = asyncio.run(sentinel.run_cycle(None, cfg, log, trigger="manual", mock=True))
+    assert record["outcome"] == "failed"
+    assert record["intent_verified"] is False
+
+
+def test_intent_mismatch_detected(tmp_path):
+    """If the verified action differs from committed, intent_verified is False."""
+    log = tmp_path / "audit.jsonl"
+    cfg = {"network": "1", "wallet_address": "0x" + "a" * 40, "threshold": 1.5,
+           "kill_switch": False, "supply_asset": "0x" + "b" * 40, "supply_amount": "1000",
+           "max_amount_wei": "1000000", "cooldown_seconds": 0,
+           "chain_allowlist": ["1"], "recipient_allowlist": [], "max_retries": 1,
+           "withdraw_asset": "", "transfer_recipient": "", "enable_cost_optimization": False}
+
+    # patch so the first hash (commit) and second hash (verify) differ
+    real_fn = sentinel.compute_intent_hash
+    call_count = [0]
+    def mismatch_fn(action, amount, target, ts):
+        call_count[0] += 1
+        if call_count[0] == 2:
+            # verification call: return a different hash
+            return real_fn("withdraw", amount, target, ts)
+        return real_fn(action, amount, target, ts)
+
+    with patch("sentinel.compute_intent_hash", side_effect=mismatch_fn):
+        record = asyncio.run(sentinel.run_cycle(None, cfg, log, trigger="manual", mock=True))
+    assert record["outcome"] == "success"
+    assert record["intent_verified"] is False  # committed supply, verified as withdraw
+
+
+
