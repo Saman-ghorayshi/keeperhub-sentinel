@@ -1,0 +1,15 @@
+{
+  "name": "Sentinel \u2014 Aave V3 Health Guardian",
+  "description": "Monitors Aave V3 health factor and auto-rebalances when breached. Gas-aware, cost-optimized, intent-verified.",
+  "price": "0.02",
+  "currency": "USDC",
+  "networks": [
+    "11155111",
+    "1"
+  ],
+  "actions": [
+    "position-health-check",
+    "rebalance",
+    "gas-topup"
+  ]
+}

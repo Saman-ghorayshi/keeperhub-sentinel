@@ -1,0 +1,35 @@
+{
+  "name": "Sentinel Guardian Loop",
+  "trigger": {
+    "type": "schedule",
+    "interval": 60
+  },
+  "nodes": [
+    {
+      "id": "read-hf",
+      "type": "mcp-tool",
+      "tool": "execute_protocol_action",
+      "params": {
+        "actionType": "aave-v3/get-user-account-data"
+      }
+    },
+    {
+      "id": "check-threshold",
+      "type": "condition",
+      "expr": "healthFactor < 1.5e18"
+    },
+    {
+      "id": "rebalance",
+      "type": "mcp-tool",
+      "tool": "execute_protocol_action",
+      "params": {
+        "actionType": "aave-v3/supply"
+      }
+    },
+    {
+      "id": "log",
+      "type": "audit",
+      "path": "data/audit.jsonl"
+    }
+  ]
+}
