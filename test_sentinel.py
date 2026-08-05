@@ -866,5 +866,129 @@ def test_list_agent_script_mock():
     assert "mock mode" in result.stdout
 
 
+# ── CLI command tests (cmd_run, cmd_status, cmd_watch, main) ──
+
+def test_cmd_run_mock(tmp_path, monkeypatch):
+    """cmd_run with mock=True runs a cycle and prints the outcome."""
+    monkeypatch.setattr(sentinel, "AUDIT_PATH", tmp_path / "audit.jsonl")
+    cfg = sentinel.DEFAULT_CONFIG.copy()
+    cfg["network"] = "1"
+    cfg["wallet_address"] = "0x" + "a" * 40
+    cfg["kill_switch"] = True  # forces noop, no MCP needed
+    asyncio.run(sentinel.cmd_run(cfg, mock=True))
+    # should have written an audit record
+    entries = sentinel.audit_list(tmp_path / "audit.jsonl", limit=5)
+    assert len(entries) >= 1
+    assert entries[-1]["outcome"] == "noop"
+
+
+def test_cmd_status_with_records(tmp_path, monkeypatch, capsys):
+    """cmd_status prints audit records when they exist."""
+    log = tmp_path / "audit.jsonl"
+    sentinel.audit(log, {"trigger": "manual", "outcome": "success", "tx_hash": "0xabc123", "at": 1700000000})
+    sentinel.audit(log, {"trigger": "manual", "outcome": "noop", "at": 1700000001})
+    monkeypatch.setattr(sentinel, "AUDIT_PATH", log)
+    sentinel.cmd_status()
+    out = capsys.readouterr().out
+    assert "audit records" in out
+    assert "success" in out
+    assert "noop" in out
+
+
+def test_cmd_status_empty(tmp_path, monkeypatch, capsys):
+    """cmd_status handles no records gracefully."""
+    monkeypatch.setattr(sentinel, "AUDIT_PATH", tmp_path / "nonexistent.jsonl")
+    sentinel.cmd_status()
+    out = capsys.readouterr().out
+    assert "No audit records" in out
+
+
+def test_cmd_watch_mock_one_iteration(tmp_path, monkeypatch):
+    """cmd_watch runs cycles in a loop; test one iteration then stop."""
+    monkeypatch.setattr(sentinel, "AUDIT_PATH", tmp_path / "audit.jsonl")
+    cfg = sentinel.DEFAULT_CONFIG.copy()
+    cfg["network"] = "1"
+    cfg["wallet_address"] = "0x" + "a" * 40
+    cfg["kill_switch"] = True  # noop, no MCP
+    cfg["poll_interval"] = 0  # no sleep
+
+    # run one cycle by interrupting after first iteration
+    call_count = [0]
+    original_run = sentinel.run_cycle
+
+    async def counting_run(*args, **kwargs):
+        call_count[0] += 1
+        result = await original_run(*args, **kwargs)
+        # raise KeyboardInterrupt after first cycle to stop the loop
+        if call_count[0] >= 1:
+            raise KeyboardInterrupt
+        return result
+
+    monkeypatch.setattr(sentinel, "run_cycle", counting_run)
+    asyncio.run(sentinel.cmd_watch(cfg, mock=True))
+    assert call_count[0] == 1
+
+
+def test_main_status_command(tmp_path, monkeypatch, capsys):
+    """main() dispatches 'status' command to cmd_status."""
+    log = tmp_path / "audit.jsonl"
+    sentinel.audit(log, {"trigger": "manual", "outcome": "success", "tx_hash": "0xtest", "at": 1700000000})
+    monkeypatch.setattr(sentinel, "AUDIT_PATH", log)
+    monkeypatch.setattr(sys, "argv", ["sentinel.py", "status"])
+    asyncio.run(sentinel.main())
+    out = capsys.readouterr().out
+    assert "audit records" in out
+    assert "success" in out
+
+
+def test_main_no_args(monkeypatch):
+    """main() with no args prints usage and exits."""
+    import pytest as _pytest
+    monkeypatch.setattr(sys, "argv", ["sentinel.py"])
+    with _pytest.raises(SystemExit) as exc_info:
+        asyncio.run(sentinel.main())
+    assert exc_info.value.code == 1
+
+
+def test_main_unknown_command(tmp_path, monkeypatch):
+    """main() with unknown command exits."""
+    import pytest as _pytest
+    monkeypatch.delenv("KEEPERHUB_API_KEY", raising=False)
+    monkeypatch.setattr(sentinel, "MOCK", True)
+    monkeypatch.setattr(sys, "argv", ["sentinel.py", "bogus", "--mock"])
+    with _pytest.raises(SystemExit):
+        asyncio.run(sentinel.main())
+
+
+def test_verify_intent_standalone():
+    """verify_intent works independently of run_cycle."""
+    h = sentinel.compute_intent_hash("transfer", "0", "0xabc", 12345)
+    assert sentinel.verify_intent(h, "transfer", "0", "0xabc", 12345) is True
+    assert sentinel.verify_intent(h, "supply", "0", "0xabc", 12345) is False
+    assert sentinel.verify_intent("wronghash", "transfer", "0", "0xabc", 12345) is False
+
+
+def test_compute_intent_hash_different_amounts():
+    """Different amounts produce different hashes."""
+    h1 = sentinel.compute_intent_hash("supply", "100", "0xabc", 1)
+    h2 = sentinel.compute_intent_hash("supply", "200", "0xabc", 1)
+    assert h1 != h2
+
+
+def test_compute_intent_hash_different_targets():
+    """Different targets produce different hashes."""
+    h1 = sentinel.compute_intent_hash("supply", "100", "0xabc", 1)
+    h2 = sentinel.compute_intent_hash("supply", "100", "0xdef", 1)
+    assert h1 != h2
+
+
+def test_compute_intent_hash_different_timestamps():
+    """Different timestamps produce different hashes."""
+    h1 = sentinel.compute_intent_hash("supply", "100", "0xabc", 1000)
+    h2 = sentinel.compute_intent_hash("supply", "100", "0xabc", 2000)
+    assert h1 != h2
+
+
+
 
 

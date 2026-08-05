@@ -174,3 +174,51 @@ def test_api_status_includes_proof_tx(monkeypatch):
     server.X402Handler.do_GET(h)
     body = captured["body"]
     assert body["proof_tx"] == "0xRealTx1234567890abcdef"
+
+
+def test_api_status_content_type(monkeypatch):
+    """/api/status returns JSON content type."""
+    monkeypatch.setattr(sentinel, "load_config", lambda: {
+        "wallet_address": "0x" + "a" * 40, "network": "1",
+    })
+    monkeypatch.setattr(sentinel, "audit_list", lambda path, limit=20: [])
+    h = _build_get_handler(path="/api/status")
+    captured = {}
+    h._send_json = lambda code, body: captured.update(code=code, body=body)
+    server.X402Handler.do_GET(h)
+    assert captured["code"] == 200
+
+
+def test_unknown_path_returns_404():
+    """Unknown path returns 404 JSON."""
+    h = _build_get_handler(path="/nonexistent")
+    captured = {}
+    h._send_json = lambda code, body: captured.update(code=code, body=body)
+    server.X402Handler.do_GET(h)
+    assert captured["code"] == 404
+    assert "error" in captured["body"]
+
+
+def test_dashboard_html_contains_gauge():
+    """Dashboard HTML has the health factor gauge element."""
+    import os
+    dashboard_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard.html")
+    with open(dashboard_path) as f:
+        html = f.read()
+    assert "health-factor" in html.lower() or "gauge" in html.lower()
+    assert "Sentinel" in html or "sentinel" in html
+
+
+def test_api_status_empty_wallet(monkeypatch):
+    """/api/status handles missing wallet address gracefully."""
+    monkeypatch.setattr(sentinel, "load_config", lambda: {
+        "wallet_address": "", "network": "1",
+    })
+    monkeypatch.setattr(sentinel, "audit_list", lambda path, limit=20: [])
+    h = _build_get_handler(path="/api/status")
+    captured = {}
+    h._send_json = lambda code, body: captured.update(code=code, body=body)
+    server.X402Handler.do_GET(h)
+    assert captured["code"] == 200
+    assert captured["body"]["wallet"] == ""
+

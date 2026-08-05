@@ -432,3 +432,107 @@ def test_poll_execution_timeout():
         with patch("gas_guardian.time.time", side_effect=[0, 0, 70]):
             tx = asyncio.run(gas_guardian.poll_execution(session, "exec_789", timeout=60))
     assert tx is None
+
+
+# ── CLI command tests ──
+
+def test_cmd_run_mock(tmp_path, monkeypatch):
+    """cmd_run with mock=True runs a cycle and prints outcome."""
+    monkeypatch.setattr(gas_guardian, "AUDIT_PATH", tmp_path / "audit.jsonl")
+    cfg = gas_guardian.DEFAULT_GAS_CONFIG.copy()
+    cfg["network"] = "1"
+    cfg["wallet_address"] = "0x" + "a" * 40
+    cfg["kill_switch"] = True
+    asyncio.run(gas_guardian.cmd_run(cfg, mock=True))
+    entries = gas_guardian.audit_list(tmp_path / "audit.jsonl", limit=5)
+    assert len(entries) >= 1
+
+
+def test_cmd_status_with_records(tmp_path, monkeypatch, capsys):
+    """cmd_status prints gas guardian records when they exist."""
+    log = tmp_path / "audit.jsonl"
+    gas_guardian.audit(log, {"trigger": "manual", "outcome": "warn", "agent": "gas_guardian", "at": 1700000000})
+    gas_guardian.audit(log, {"trigger": "manual", "outcome": "noop", "agent": "gas_guardian", "at": 1700000001})
+    monkeypatch.setattr(gas_guardian, "AUDIT_PATH", log)
+    gas_guardian.cmd_status()
+    out = capsys.readouterr().out
+    assert "gas guardian" in out.lower()
+    assert "warn" in out
+
+
+def test_cmd_status_empty(tmp_path, monkeypatch, capsys):
+    """cmd_status handles no records."""
+    monkeypatch.setattr(gas_guardian, "AUDIT_PATH", tmp_path / "nonexistent.jsonl")
+    gas_guardian.cmd_status()
+    out = capsys.readouterr().out
+    assert "No gas guardian" in out
+
+
+def test_cmd_watch_mock_one_iteration(tmp_path, monkeypatch):
+    """cmd_watch runs one cycle then stops on KeyboardInterrupt."""
+    monkeypatch.setattr(gas_guardian, "AUDIT_PATH", tmp_path / "audit.jsonl")
+    cfg = gas_guardian.DEFAULT_GAS_CONFIG.copy()
+    cfg["network"] = "1"
+    cfg["wallet_address"] = "0x" + "a" * 40
+    cfg["kill_switch"] = True
+    cfg["cooldown_seconds"] = 0
+
+    call_count = [0]
+    original_run = gas_guardian.run_cycle
+
+    async def counting_run(*args, **kwargs):
+        call_count[0] += 1
+        result = await original_run(*args, **kwargs)
+        if call_count[0] >= 1:
+            raise KeyboardInterrupt
+        return result
+
+    monkeypatch.setattr(gas_guardian, "run_cycle", counting_run)
+    asyncio.run(gas_guardian.cmd_watch(cfg, mock=True))
+    assert call_count[0] == 1
+
+
+def test_gas_guardian_parse_mcp_result_valid():
+    """parse_mcp_result extracts text from MCP content."""
+    from unittest.mock import MagicMock
+    result = MagicMock()
+    item = MagicMock()
+    item.text = '{"balance": "1000000000000000000"}'
+    result.content = [item]
+    data = gas_guardian.parse_mcp_result(result)
+    assert data["balance"] == "1000000000000000000"
+
+
+def test_gas_guardian_parse_mcp_result_multiple_items():
+    """parse_mcp_result concatenates all content items before parsing."""
+    from unittest.mock import MagicMock
+    result = MagicMock()
+    item1 = MagicMock()
+    item1.text = '{"a": 1, '
+    item2 = MagicMock()
+    item2.text = '"b": 2}'
+    result.content = [item1, item2]
+    data = gas_guardian.parse_mcp_result(result)
+    assert data["a"] == 1
+    assert data["b"] == 2
+
+
+def test_gas_guardian_main_status_command(tmp_path, monkeypatch, capsys):
+    """main() dispatches 'status' command."""
+    log = tmp_path / "audit.jsonl"
+    gas_guardian.audit(log, {"trigger": "manual", "outcome": "warn", "agent": "gas_guardian", "at": 1700000000})
+    monkeypatch.setattr(gas_guardian, "AUDIT_PATH", log)
+    monkeypatch.setattr(sys, "argv", ["gas_guardian.py", "status"])
+    asyncio.run(gas_guardian.main())
+    out = capsys.readouterr().out
+    assert "gas guardian" in out.lower()
+    assert "warn" in out
+
+
+def test_gas_guardian_main_no_args(monkeypatch):
+    """main() with no args prints usage and exits."""
+    import pytest
+    monkeypatch.setattr(sys, "argv", ["gas_guardian.py"])
+    with pytest.raises(SystemExit) as exc_info:
+        asyncio.run(gas_guardian.main())
+    assert exc_info.value.code == 1
