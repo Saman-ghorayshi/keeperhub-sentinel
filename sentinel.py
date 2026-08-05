@@ -59,7 +59,33 @@ def load_config(path=CONFIG_PATH):
     cfg = dict(DEFAULT_CONFIG)
     if os.path.exists(path):
         with open(path) as f:
-            cfg.update(json.load(f))
+            file_cfg = json.load(f)
+        # detect nested multi-agent format vs flat single-agent format
+        has_nested = any(k in file_cfg for k in ("health_guardian", "gas_guardian", "policy"))
+        if has_nested:
+            # pull health_guardian settings if section exists
+            if "health_guardian" in file_cfg:
+                cfg.update(file_cfg["health_guardian"])
+            # shared fields from top-level
+            for k in ("network", "wallet_address", "threshold", "poll_interval",
+                       "max_retries", "cooldown_seconds", "max_amount_wei",
+                       "chain_allowlist", "recipient_allowlist",
+                       "supply_asset", "supply_amount",
+                       "withdraw_asset", "withdraw_amount",
+                       "transfer_recipient", "transfer_amount",
+                       "enable_cost_optimization"):
+                if k in file_cfg:
+                    cfg[k] = file_cfg[k]
+            # policy section: kill_switch and allowlists
+            if "policy" in file_cfg:
+                policy = file_cfg["policy"]
+                for k in ("kill_switch", "max_amount_wei", "max_retries",
+                           "chain_allowlist", "recipient_allowlist"):
+                    if k in policy:
+                        cfg[k] = policy[k]
+        else:
+            # flat config (backward compat with old single-agent format)
+            cfg.update(file_cfg)
     # env overrides
     if os.getenv("WALLET_ADDRESS"):
         cfg["wallet_address"] = os.getenv("WALLET_ADDRESS")

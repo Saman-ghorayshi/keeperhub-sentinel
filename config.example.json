@@ -1,19 +1,29 @@
 {
-  "network": "11155111",
   "wallet_address": "",
-  "threshold": 1.5,
-  "poll_interval": 60,
-  "max_retries": 3,
-  "cooldown_seconds": 120,
-  "kill_switch": false,
-  "max_amount_wei": "10000000000000000",
-  "chain_allowlist": ["1", "8453", "11155111"],
-  "recipient_allowlist": [],
-  "supply_asset": "",
-  "supply_amount": "1000000",
-  "enable_cost_optimization": true,
-  "withdraw_asset": "",
-  "withdraw_amount": "1000000",
-  "transfer_recipient": "",
-  "transfer_amount": "1000000000000000"
+  "network": "11155111",
+  "audit_path": "data/audit.jsonl",
+  "health_guardian": {
+    "threshold": 1.5,
+    "poll_interval": 60,
+    "supply_asset": "",
+    "supply_amount": "1000000",
+    "enable_cost_optimization": true
+  },
+  "gas_guardian": {
+    "gas_threshold_wei": "500000000000000",
+    "gas_topup_amount_wei": "1000000000000000",
+    "gas_source_wallet": "",
+    "cooldown_seconds": 300
+  },
+  "policy": {
+    "kill_switch": false,
+    "max_amount_wei": "10000000000000000",
+    "max_retries": 3,
+    "chain_allowlist": [
+      "1",
+      "8453",
+      "11155111"
+    ],
+    "recipient_allowlist": []
+  }
 }
