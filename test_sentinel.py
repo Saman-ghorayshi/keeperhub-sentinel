@@ -804,4 +804,61 @@ def test_intent_mismatch_detected(tmp_path):
     assert record["intent_verified"] is False  # committed supply, verified as withdraw
 
 
+# ── marketplace listing and workflow ──
+
+def test_listing_json_valid():
+    """listing.json exists and has all required fields."""
+    listing_path = Path(os.path.dirname(os.path.abspath(__file__))) / "listing.json"
+    assert listing_path.exists(), "listing.json not found"
+    with open(listing_path) as f:
+        listing = json.load(f)
+    assert "name" in listing and listing["name"]
+    assert "description" in listing and listing["description"]
+    assert "price" in listing
+    float(listing["price"])  # must be numeric
+    assert listing["currency"] == "USDC"
+    assert isinstance(listing["networks"], list) and len(listing["networks"]) >= 1
+    assert isinstance(listing["actions"], list) and len(listing["actions"]) >= 1
+    assert "11155111" in listing["networks"]  # sepolia for testing
+
+
+def test_workflow_json_valid():
+    """workflow.json exists and has a valid structure."""
+    workflow_path = Path(os.path.dirname(os.path.abspath(__file__))) / "workflow.json"
+    assert workflow_path.exists(), "workflow.json not found"
+    with open(workflow_path) as f:
+        workflow = json.load(f)
+    assert "name" in workflow and workflow["name"]
+    assert "trigger" in workflow
+    assert workflow["trigger"]["type"] == "schedule"
+    assert workflow["trigger"]["interval"] > 0
+    assert "nodes" in workflow and isinstance(workflow["nodes"], list)
+    assert len(workflow["nodes"]) >= 3
+    # all nodes must have an id and type
+    for node in workflow["nodes"]:
+        assert "id" in node, f"node missing id: {node}"
+        assert "type" in node, f"node missing type: {node}"
+    # check for expected node types
+    types = [n["type"] for n in workflow["nodes"]]
+    assert "mcp-tool" in types
+    assert "condition" in types
+    assert "audit" in types
+
+
+def test_list_agent_script_mock():
+    """list_agent.py loads listing.json and runs in mock mode."""
+    import subprocess
+    script_path = Path(os.path.dirname(os.path.abspath(__file__))) / "scripts" / "list_agent.py"
+    assert script_path.exists(), "scripts/list_agent.py not found"
+    result = subprocess.run(
+        [sys.executable, str(script_path), "--mock"],
+        capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode == 0, f"list_agent.py failed: {result.stderr}"
+    assert "Sentinel" in result.stdout
+    assert "0.02" in result.stdout
+    assert "mock mode" in result.stdout
+
+
+
 
