@@ -1,5 +1,5 @@
 {
-  "wallet_address": "",
+  "wallet_address": "0xF25771814c6115153f08609198FD2736fD82A270",
   "network": "11155111",
   "audit_path": "data/audit.jsonl",
   "health_guardian": {

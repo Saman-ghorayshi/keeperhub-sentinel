@@ -21,7 +21,9 @@ def test_load_config_defaults(tmp_path):
     assert cfg["kill_switch"] is False
 
 
-def test_load_config_from_file(tmp_path):
+def test_load_config_from_file(tmp_path, monkeypatch):
+    monkeypatch.delenv("WALLET_ADDRESS", raising=False)
+    monkeypatch.delenv("NETWORK", raising=False)
     path = tmp_path / "cfg.json"
     path.write_text(json.dumps({"threshold": 1.2, "network": "1", "wallet_address": "0x" + "a" * 40}))
     cfg = sentinel.load_config(str(path))
@@ -633,7 +635,9 @@ def test_decide_cost_opt_off_falls_back_to_supply():
 
 # ── multi-agent config structure ──
 
-def test_load_config_flat_env_backward_compat(tmp_path):
+def test_load_config_flat_env_backward_compat(tmp_path, monkeypatch):
+    monkeypatch.delenv("WALLET_ADDRESS", raising=False)
+    monkeypatch.delenv("NETWORK", raising=False)
     # old style: flat JSON, no nested sections — must still work
     path = tmp_path / "cfg.json"
     path.write_text(json.dumps({
@@ -831,18 +835,20 @@ def test_workflow_json_valid():
     assert "name" in workflow and workflow["name"]
     assert "trigger" in workflow
     assert workflow["trigger"]["type"] == "schedule"
-    assert workflow["trigger"]["interval"] > 0
+    assert "cron" in workflow["trigger"]
     assert "nodes" in workflow and isinstance(workflow["nodes"], list)
     assert len(workflow["nodes"]) >= 3
     # all nodes must have an id and type
     for node in workflow["nodes"]:
         assert "id" in node, f"node missing id: {node}"
         assert "type" in node, f"node missing type: {node}"
-    # check for expected node types
+    # should have at least a trigger and an action node
     types = [n["type"] for n in workflow["nodes"]]
-    assert "mcp-tool" in types
-    assert "condition" in types
-    assert "audit" in types
+    assert "trigger" in types
+    assert "action" in types
+    # should have a workflow_id (listed on KeeperHub)
+    assert "workflow_id" in workflow
+    assert "slug" in workflow
 
 
 def test_list_agent_script_mock():

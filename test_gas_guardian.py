@@ -21,7 +21,9 @@ def test_load_config_defaults(tmp_path):
     assert cfg["kill_switch"] is False
 
 
-def test_load_config_from_nested_json(tmp_path):
+def test_load_config_from_nested_json(tmp_path, monkeypatch):
+    monkeypatch.delenv("WALLET_ADDRESS", raising=False)
+    monkeypatch.delenv("NETWORK", raising=False)
     path = tmp_path / "cfg.json"
     path.write_text(json.dumps({
         "network": "1",

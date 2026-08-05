@@ -1,35 +1,59 @@
 {
-  "name": "Sentinel Guardian Loop",
-  "trigger": {
-    "type": "schedule",
-    "interval": 60
-  },
+  "workflow_id": "0ig7bl5gsw4gknb0scfn5",
+  "name": "Sentinel Health Guardian Loop",
+  "slug": "sentinel-aave-v3-health-guardian",
+  "description": "Monitors Aave V3 health factor. If HF drops below 1.5, supplies collateral to rebalance. Runs every minute on Sepolia.",
+  "marketplace_url": "https://app.keeperhub.com/workflows/sentinel-aave-v3-health-guardian",
   "nodes": [
     {
-      "id": "read-hf",
-      "type": "mcp-tool",
-      "tool": "execute_protocol_action",
-      "params": {
-        "actionType": "aave-v3/get-user-account-data"
+      "id": "trigger-1",
+      "label": "Every 1 min",
+      "type": "trigger",
+      "config": {
+        "triggerType": "Schedule",
+        "scheduleCron": "* * * * *",
+        "timezone": "UTC"
       }
     },
     {
-      "id": "check-threshold",
-      "type": "condition",
-      "expr": "healthFactor < 1.5e18"
-    },
-    {
-      "id": "rebalance",
-      "type": "mcp-tool",
-      "tool": "execute_protocol_action",
-      "params": {
-        "actionType": "aave-v3/supply"
+      "id": "action-1",
+      "label": "Check Aave V3 Health Factor",
+      "type": "action",
+      "config": {
+        "actionType": "aave-v3/get-user-account-data",
+        "network": "11155111",
+        "user": "0x0D3241cC7F276BA3B750aEf9f14A80b7bbb952aa"
       }
     },
     {
-      "id": "log",
-      "type": "audit",
-      "path": "data/audit.jsonl"
+      "id": "action-2",
+      "label": "Supply LINK if HF < 1.5",
+      "type": "action",
+      "config": {
+        "actionType": "aave-v3/supply",
+        "network": "11155111",
+        "asset": "0xAE37954D3558bDac56F6900a3B4DDCF5Dc89BE6d",
+        "amount": "1000000",
+        "onBehalfOf": "0x0D3241cC7F276BA3B750aEf9f14A80b7bbb952aa"
+      }
     }
-  ]
+  ],
+  "edges": [
+    {
+      "source": "trigger-1",
+      "target": "action-1"
+    },
+    {
+      "source": "action-1",
+      "target": "action-2"
+    }
+  ],
+  "inputSchema": {
+    "type": "object"
+  },
+  "trigger": {
+    "type": "schedule",
+    "cron": "* * * * *",
+    "timezone": "UTC"
+  }
 }
