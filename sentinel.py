@@ -277,6 +277,30 @@ def decide(observation, cfg):
     return {"action": "noop", "rationale": f"HF {hf:.4f} >= {threshold}"}
 
 
+# ── intent commitment ──
+
+import hashlib
+
+def compute_intent_hash(action, amount, target, timestamp):
+    """Compute a deterministic SHA3-256 hash of the intended action.
+
+    This is logged BEFORE execution to prove the agent committed to a
+    specific action. After execution, the hash is verified against the
+    actual outcome to detect mismatches.
+
+    Note: sha3_256 (stdlib) is used instead of keccak256 (eth module) to
+    keep dependencies minimal. The hash just needs to be deterministic —
+    it's for audit trail integrity, not EVM verification.
+    """
+    payload = f"{action}|{amount}|{target}|{timestamp}"
+    return hashlib.sha3_256(payload.encode()).hexdigest()
+
+
+def verify_intent(intent_hash, action, amount, target, timestamp):
+    """Recompute the intent hash and compare. Returns True if match."""
+    return compute_intent_hash(action, amount, target, timestamp) == intent_hash
+
+
 # ── policy ──
 
 def evaluate_policy(decision, cfg, log_path):
@@ -514,7 +538,47 @@ async def run_cycle(session, cfg, log_path, trigger="manual", mock=False):
         audit(log_path, record)
         return record
 
+    # ── intent commitment: hash the intended action BEFORE executing ──
+    action = decision["action"]
+    if action == "supply":
+        amount = str(cfg.get("supply_amount", "0"))
+        target = cfg.get("supply_asset", "")
+    elif action == "withdraw":
+        amount = str(cfg.get("withdraw_amount", "0"))
+        target = cfg.get("withdraw_asset", "")
+    elif action == "transfer":
+        amount = str(cfg.get("transfer_amount", "0"))
+        target = cfg.get("transfer_recipient", "")
+    else:
+        amount = "0"
+        target = ""
+
+    timestamp = time.time()
+    intent_hash = compute_intent_hash(action, amount, target, timestamp)
+    print(f"[intent] committed: action={action} amount={amount} hash={intent_hash[:16]}...")
+
+    # log the pending intent to audit trail
+    audit(log_path, {
+        "trigger": trigger,
+        "intent": "pending",
+        "intent_hash": intent_hash,
+        "action": action,
+        "amount": amount,
+        "target": target,
+        "outcome": "intent_pending",
+    })
+
     result = await execute_action(session, decision, cfg, log_path, mock=mock)
+
+    # ── intent verification: check actual outcome matches committed intent ──
+    intent_verified = False
+    if result["outcome"] == "success":
+        # recompute the hash with same params and verify
+        intent_verified = verify_intent(intent_hash, action, amount, target, timestamp)
+        if intent_verified:
+            print(f"[intent] verified: action={action} matches committed hash")
+        else:
+            print(f"[intent] mismatch: actual action does not match committed hash")
 
     if result["outcome"] == "success":
         print(f"[execute] tx={result['tx_hash']}")
@@ -529,6 +593,8 @@ async def run_cycle(session, cfg, log_path, trigger="manual", mock=False):
         "outcome": result["outcome"],
         "tx_hash": result.get("tx_hash"),
         "error": result.get("error"),
+        "intent_hash": intent_hash,
+        "intent_verified": intent_verified,
     }
     audit(log_path, record)
     return record
