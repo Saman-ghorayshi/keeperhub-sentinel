@@ -62,7 +62,10 @@ class TestConfigReal:
         assert cfg["threshold"] == 1.5
         assert cfg["kill_switch"] is False
 
-    def test_load_config_reads_flat_file(self, tmp_path):
+    def test_load_config_reads_flat_file(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("WALLET_ADDRESS", raising=False)
+        monkeypatch.delenv("NETWORK", raising=False)
+        monkeypatch.delenv("HEALTH_FACTOR_THRESHOLD", raising=False)
         p = tmp_path / "config.json"
         p.write_text(json.dumps({
             "network": "1",
@@ -78,7 +81,10 @@ class TestConfigReal:
         # defaults still present
         assert cfg["kill_switch"] is False
 
-    def test_load_config_reads_nested_format(self, tmp_path):
+    def test_load_config_reads_nested_format(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("WALLET_ADDRESS", raising=False)
+        monkeypatch.delenv("NETWORK", raising=False)
+        monkeypatch.delenv("HEALTH_FACTOR_THRESHOLD", raising=False)
         p = tmp_path / "config.json"
         p.write_text(json.dumps({
             "network": "8453",
