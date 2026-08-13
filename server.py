@@ -39,7 +39,15 @@ class X402Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("X-Powered-By", "sentinel-x402/1.0")
         self.end_headers()
-        self.wfile.write(json.dumps(body, default=str).encode())
+        def _safe_json(obj):
+            if isinstance(obj, float) and (obj != obj or obj in (float('inf'), float('-inf'))):
+                return None
+            if isinstance(obj, dict):
+                return {k: _safe_json(v) for k, v in obj.items()}
+            if isinstance(obj, list):
+                return [_safe_json(v) for v in obj]
+            return obj
+        self.wfile.write(json.dumps(_safe_json(body), default=str).encode())
 
     def _send_html(self, code, html):
         self.send_response(code)

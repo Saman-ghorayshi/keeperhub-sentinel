@@ -1,6 +1,6 @@
 # Onboarding Friction — Real Findings from Setting Up KeeperHub
 
-20 findings from actually building an agent on KeeperHub. Each lists the problem,
+22 findings from actually building an agent on KeeperHub. Each lists the problem,
 the impact on the developer, and what would fix it. Ordered by friction severity.
 
 ## 1. httpx needs proxy passed as kwarg, env vars alone don't work

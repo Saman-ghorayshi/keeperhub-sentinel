@@ -66,9 +66,9 @@ server.py implements the x402 pay-per-execution protocol. POST /run with an
 X-Payment header triggers a sentinel cycle. No payment = 402 response with
 pricing. This is a KeeperHub surface the judges explicitly ask for.
 
-### 21 onboarding findings (separate $1000 bounty)
+### 22 onboarding findings (separate $1000 bounty)
 
-We documented 21 friction points from real setup time over 4 days. Each lists
+We documented 22 friction points from real setup time over 4 days. Each lists
 the problem, impact, and fix. This qualifies for the Best Onboarding UX
 Improvement bounty. See `docs/ONBOARDING_FRICTION.md`.
 
@@ -209,7 +209,7 @@ config.example.json     Config template (multi-agent format)
 listing.json            Marketplace listing template
 workflow.json           Workflow definition template
 scripts/list_agent.py   Publish the agent to KeeperHub marketplace
-docs/ONBOARDING_FRICTION.md   21 onboarding findings from real setup
+docs/ONBOARDING_FRICTION.md   22 onboarding findings from real setup
 test_sentinel.py        96 tests
 test_gas_guardian.py    44 tests
 test_server.py          15 tests
@@ -218,7 +218,7 @@ test_real.py            78 real integration tests
 
 ## Onboarding bounty submission
 
-This project includes 21 onboarding findings from real setup time over 4 days
+This project includes 22 onboarding findings from real setup time over 4 days
 (`docs/ONBOARDING_FRICTION.md`). Each finding lists the problem, developer
 impact, and proposed fix. Total wasted time estimate: 6-8 hours. These are
 fresh-eyes findings from someone who had never used KeeperHub before.

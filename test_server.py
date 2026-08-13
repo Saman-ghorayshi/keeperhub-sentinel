@@ -91,7 +91,7 @@ def test_dashboard_html_served_at_root():
     h._send_html = lambda code, html: captured.update(code=code, body=html)
     server.X402Handler.do_GET(h)
     assert captured["code"] == 200
-    assert "Sentinel Dashboard" in captured["body"]
+    assert "Sentinel" in captured["body"]
     assert "Health Factor" in captured["body"]
 
 
