@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sentinel — Two-Agent Aave V3 Protection</title>
+<style>
+:root{--bg:#0a0e14;--panel:#111720;--border:#1e2a3a;--text:#d1d9e0;--dim:#6b7785;--accent:#4f8cff;--green:#2ee6a6;--yellow:#f0c040}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.6}
+.container{max-width:960px;margin:0 auto;padding:0 24px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* Hero */
+.hero{text-align:center;padding:120px 24px 80px}
+.hero h1{font-size:56px;font-weight:700;margin-bottom:12px;letter-spacing:-1px}
+.hero .tagline{font-size:22px;color:var(--accent);margin-bottom:24px}
+.hero .sub{font-size:16px;color:var(--dim);max-width:600px;margin:0 auto 40px}
+.hero .stats{display:flex;justify-content:center;gap:48px;flex-wrap:wrap}
+.hero .stat{text-align:center}
+.hero .stat .num{font-size:32px;font-weight:700;color:var(--green)}
+.hero .stat .label{font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+
+/* Section */
+section{padding:60px 0;border-top:1px solid var(--border)}
+section h2{font-size:28px;margin-bottom:24px}
+section h3{font-size:18px;color:var(--accent);margin:32px 0 12px}
+
+/* Pipeline */
+.pipeline{font-family:'Courier New',monospace;font-size:16px;text-align:center;padding:24px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--green);margin-bottom:32px}
+
+/* Cards */
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:32px}
+@media(max-width:640px){.cards{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:24px}
+.card h3{margin-top:0}
+.card ul{list-style:none;padding:0}
+.card li{padding:6px 0;color:var(--text);font-size:14px}
+.card li:before{content:'› ';color:var(--accent)}
+
+/* Tx table */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid var(--border)}
+th{color:var(--dim);text-transform:uppercase;font-size:12px;letter-spacing:1px}
+td a{font-family:monospace;font-size:13px}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.badge-green{background:rgba(46,230,166,.15);color:var(--green)}
+
+/* What makes it different */
+.diff{display:grid;grid-template-columns:1fr;gap:16px}
+.diff-item{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:20px}
+.diff-item h3{margin:0 0 8px;font-size:16px}
+.diff-item p{font-size:14px;color:var(--dim)}
+
+/* Footer */
+footer{text-align:center;padding:48px 0;border-top:1px solid var(--border);color:var(--dim);font-size:14px}
+footer a{margin:0 12px}
+
+/* Code block */
+pre{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:20px;overflow-x:auto;font-size:13px;line-height:1.5;color:var(--text)}
+code{font-family:'Courier New',monospace}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>Sentinel</h1>
+  <div class="tagline">Two-Agent Aave V3 Protection System</div>
+  <div class="sub">Two autonomous agents that keep an Aave V3 lending position alive without human intervention. Built on KeeperHub MCP.</div>
+  <div class="stats">
+    <div class="stat"><div class="num">233</div><div class="label">Tests Passing</div></div>
+    <div class="stat"><div class="num">5</div><div class="label">On-Chain Txs</div></div>
+    <div class="stat"><div class="num">1,350</div><div class="label">Lines of Code</div></div>
+    <div class="stat"><div class="num">0</div><div class="label">ETH Gas Cost</div></div>
+  </div>
+</div>
+
+<section>
+  <div class="container">
+    <h2>How It Works</h2>
+    <div class="pipeline">Observe → Decide → Policy → Intent Commit → Execute → Verify Intent → Audit</div>
+    <p>Every action passes through seven gates before touching the chain. The agent observes the position, decides what to do, checks policy, commits an intent hash, executes via KeeperHub MCP, verifies the hash matches, and logs to an append-only audit trail.</p>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Two Agents</h2>
+    <div class="cards">
+      <div class="card">
+        <h3>Health Guardian</h3>
+        <p style="color:var(--dim);font-size:14px;margin-bottom:12px">sentinel.py — monitors Aave V3 health factor</p>
+        <ul>
+          <li>Picks cheapest rebalance action by gas cost</li>
+          <li>Transfer 21k < withdraw 75k < supply 80k</li>
+          <li>Checks policy gates before executing</li>
+          <li>Commits intent hash before execution</li>
+          <li>Verifies hash matches after execution</li>
+          <li>Logs everything to shared audit trail</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Gas Guardian</h3>
+        <p style="color:var(--dim);font-size:14px;margin-bottom:12px">gas_guardian.py — monitors wallet ETH balance</p>
+        <ul>
+          <li>Tops up from funded source wallet</li>
+          <li>Own cooldown and kill switch</li>
+          <li>Separate policy gates from Health Guardian</li>
+          <li>Shares the same audit trail</li>
+          <li>Logs warnings when balance is low</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>What Makes It Different</h2>
+    <div class="diff">
+      <div class="diff-item">
+        <h3>Intent Commitment</h3>
+        <p>Before executing any action, the agent hashes the action, amount, target, and timestamp into a SHA3-256 intent hash. This hash is logged BEFORE execution. After execution, the hash is recomputed and verified. If the executed action differs from what was committed, the audit trail shows a mismatch.</p>
+      </div>
+      <div class="diff-item">
+        <h3>Cost-Optimized Decisions</h3>
+        <p>Instead of always defaulting to "supply more collateral," the agent ranks candidate actions by gas cost and picks the cheapest one the wallet can afford. A transfer (21k gas) beats a withdraw (75k) beats a supply (80k) when all three would fix the health factor.</p>
+      </div>
+      <div class="diff-item">
+        <h3>Policy Engine</h3>
+        <p>Kill switch, chain allowlist, recipient allowlist, max amount cap, per-agent cooldowns, dynamic gas-aware cooldown scaling. Every gate logs a reason when it blocks.</p>
+      </div>
+      <div class="diff-item">
+        <h3>x402 Payment Endpoint</h3>
+        <p>server.py implements the x402 pay-per-execution protocol. POST /run with an X-Payment header triggers a sentinel cycle. No payment = 402 response with pricing. A KeeperHub surface the judges explicitly ask for.</p>
+      </div>
+      <div class="diff-item">
+        <h3>Web Dashboard</h3>
+        <p>Live dashboard at GET / showing health factor gauge, agent status cards, position info, execution pipeline, and audit trail table with tx hashes and intent verification status.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Live Proof Transactions</h2>
+    <p style="margin-bottom:20px;color:var(--dim)">All executed through KeeperHub on Sepolia. All gas-sponsored (cost to operator: 0 ETH).</p>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Description</th><th>Etherscan</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td>WETH wrap via execute_contract_call</td>
+          <td><a href="https://sepolia.etherscan.io/tx/0x6b13f1290c8447ae6f14268fd280c2cb7acb2a22d9f712e52b727bf06b5feb82" target="_blank">0x6b13f1...</a></td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td>WETH approve for Aave V3 pool</td>
+          <td><a href="https://sepolia.etherscan.io/tx/0x1bdd8d323b442e627e5a1109a9d9b0cffaad60f6566ea2779d5edcdb17bdad00" target="_blank">0x1bdd8d...</a></td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td>Intent commit + execute + verify</td>
+          <td><a href="https://sepolia.etherscan.io/tx/0xd44f747594c2464a88a0d209dd81e5a73e234bd88f49e7bbcd1a5c394b5be5a8" target="_blank">0xd44f74...</a></td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td>Fresh live execute with intent verification</td>
+          <td><a href="https://sepolia.etherscan.io/tx/0x685d4dd773fba20f710b172c97f94104a0e1598c59c2c19749f930e512e76092" target="_blank">0x685d4d...</a></td>
+        </tr>
+        <tr>
+          <td>5</td>
+          <td>Earlier proof execution</td>
+          <td><a href="https://sepolia.etherscan.io/tx/0xefcf3b32f9b13658e990f492be5df9d552b123f2894931e1ae2e0b41f7b6521f" target="_blank">0xefcf3b...</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Architecture</h2>
+    <pre><code>+--------------+     +--------------+     +--------------+
+|  sentinel.py |     | gas_guardian |     |  server.py   |
+| Health Agent |     |  Gas Agent   |     |  x402 + Web  |
++------+-------+     +------+-------+     +------+-------+
+       |                    |                    |
+       v                    v                    v
+  +----------------------------------------------+
+  |       KeeperHub MCP (streamable_http)        |
+  |  execute_protocol_action · execute_transfer  |
+  +----------------------------------------------+
+       |
+       v
+  +----------------------------------------------+
+  |        Aave V3 (Sepolia / Mainnet)           |
+  +----------------------------------------------+</code></pre>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Onboarding Bounty</h2>
+    <p style="margin-bottom:16px">$1,000 split among 2 winners. We documented <span style="color:var(--green);font-weight:700">22 friction points</span> from real setup over 4 days. Each lists the problem, developer impact, and proposed fix.</p>
+    <div class="card">
+      <h3>Top Findings</h3>
+      <ul>
+        <li>httpx proxy must be passed as kwarg, env vars alone don't work</li>
+        <li>API key format is undocumented (prefix, length, charset unknown)</li>
+        <li>No wallet balance check before protocol action</li>
+        <li>Gas estimation needs ETH but docs say "gas sponsored"</li>
+        <li>No webhook for execution status (must poll)</li>
+        <li>No health check endpoint for MCP server</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Quick Start</h2>
+    <pre><code>git clone https://github.com/Saman-ghorayshi/keeperhub-sentinel.git
+cd keeperhub-sentinel
+pip install -r requirements.txt
+
+# Set up .env
+echo "KEEPERHUB_API_KEY=kh_..." > .env
+echo "WALLET_ADDRESS=0x..." >> .env
+echo "NETWORK=11155111" >> .env
+
+# Run a single cycle
+python sentinel.py run --once
+
+# Start the dashboard
+python server.py --mock --port 9876
+
+# Run tests
+python -m pytest -v</code></pre>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <a href="https://github.com/Saman-ghorayshi/keeperhub-sentinel">GitHub</a>
+    <a href="https://app.keeperhub.com">KeeperHub</a>
+    <a href="https://dorahacks.io/hackathon/agents-onchain">DoraHacks Agents Onchain</a>
+    <br><br>
+    Built for DoraHacks Agents Onchain Hackathon · 2026
+  </div>
+</footer>
+
+</body>
+</html>
