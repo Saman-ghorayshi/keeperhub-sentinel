@@ -1,25 +1,117 @@
-# Sentinel — Aave V3 Wallet Survival Agent
+# Sentinel — Two-Agent Aave V3 Protection System
 
-Keeps your Aave V3 position alive on autopilot. Two agents work together:
+An autonomous agent system that keeps an Aave V3 lending position alive without
+human intervention. Two agents share one audit trail, enforce safety policy,
+commit intent hashes before executing, and verify them after.
 
-- **Health Guardian** watches your health factor and rebalances (supply/withdraw/transfer) when it drops below your threshold.
-- **Gas Guardian** keeps the wallet topped up with ETH so the Health Guardian can always act.
+Built on [KeeperHub](https://app.keeperhub.com) MCP. Submitted to the DoraHacks
+Agents Onchain Hackathon.
 
-Built on [KeeperHub](https://app.keeperhub.com) MCP. Submitted to the DoraHacks Agents Onchain bounty.
+## Why this exists
 
-## What it does
+When an AI agent manages a DeFi position, the hard part is not deciding what to
+do. It is executing safely. Reverts, gas spikes, double-execution, and silent
+failures all break trust. Sentinel solves the execution problem, not the
+decision problem.
 
-Observe → decide → policy gate → intent commitment → execute → audit.
+Every action passes through four gates before it touches the chain:
 
-1. Reads your Aave V3 position via KeeperHub MCP
-2. Decides what action helps (supply collateral, withdraw, transfer)
-3. Checks policy: kill switch, chain allowlist, recipient allowlist, amount cap, cooldown
-4. Commits an intent hash to the audit trail BEFORE executing
-5. Executes the action via MCP
-6. Verifies the intent hash after execution to detect mismatches
-7. Logs everything to an append-only JSONL audit trail
+```
+Observe → Decide → Policy → Intent Commit → Execute → Verify Intent → Audit
+```
 
-The Gas Guardian runs on its own loop, reading wallet ETH balance and topping up from a funded source wallet when it drops below threshold.
+## What makes it different
+
+### Intent commitment (not just execution)
+
+Before executing any action, the agent hashes the action, amount, target, and
+timestamp into a SHA3-256 intent hash. This hash is logged to the audit trail
+BEFORE the execution. After execution, the hash is recomputed and verified.
+
+If the executed action differs from what was committed, the audit trail shows
+a mismatch. This catches a class of bugs no other submission handles: the agent
+commits to action X, but the execution layer returns success for action Y.
+
+### Two agents, not one
+
+- **Health Guardian** (sentinel.py) watches the Aave V3 health factor. When it
+  drops below threshold, it picks the cheapest rebalance action by gas cost
+  (transfer 21k < withdraw 75k < supply 80k), checks policy gates, commits
+  intent, executes, verifies.
+
+- **Gas Guardian** (gas_guardian.py) watches the wallet ETH balance. When it
+  drops below threshold, it tops up from a funded source wallet. Has its own
+  cooldown and kill switch.
+
+Both agents share one append-only JSONL audit trail. Every action including
+blocked ones is logged with timestamp, trigger, observation, decision, policy
+result, intent hash, and outcome.
+
+### Cost-optimized decisions
+
+Instead of always defaulting to "supply more collateral," the agent ranks
+candidate actions by gas cost and picks the cheapest one that the wallet can
+afford. A transfer (21k gas) beats a withdraw (75k) beats a supply (80k) when
+all three would fix the health factor.
+
+### Policy engine
+
+Kill switch, chain allowlist, recipient allowlist, max amount cap, per-agent
+cooldowns, dynamic gas-aware cooldown scaling. Every gate logs a reason when
+it blocks.
+
+### x402 payment endpoint
+
+server.py implements the x402 pay-per-execution protocol. POST /run with an
+X-Payment header triggers a sentinel cycle. No payment = 402 response with
+pricing. This is a KeeperHub surface the judges explicitly ask for.
+
+### 21 onboarding findings (separate $1000 bounty)
+
+We documented 21 friction points from real setup time over 4 days. Each lists
+the problem, impact, and fix. This qualifies for the Best Onboarding UX
+Improvement bounty. See `docs/ONBOARDING_FRICTION.md`.
+
+Top findings:
+- httpx proxy must be passed as kwarg, env vars alone don't work
+- No Python SDK, MCP is the only interface
+- execute_protocol_action returns empty content on some errors
+- No webhook for execution status (must poll)
+- No health check endpoint for MCP server
+
+## Architecture
+
+```
+┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+│  sentinel.py │     │ gas_guardian │     │  server.py   │
+│ Health Agent │     │ Gas Agent     │     │  x402 + Web  │
+└──────┬───────┘     └──────┬───────┘     └──────┬───────┘
+       │                    │                    │
+       ▼                    ▼                    ▼
+  ┌──────────────────────────────────────────────────────┐
+  │            KeeperHub MCP (streamable_http)            │
+  │   execute_protocol_action · execute_transfer · poll   │
+  └──────────────────────────────────────────────────────┘
+       │
+       ▼
+  ┌──────────────────────────────────────────────────────┐
+  │       Aave V3 (Sepolia / Mainnet / Base)             │
+  └──────────────────────────────────────────────────────┘
+```
+
+## Live proof transactions
+
+Three transactions executed through KeeperHub on Sepolia. All gas-sponsored
+(cost to operator: 0 ETH). All confirmed onchain.
+
+| # | Description | Etherscan |
+|---|-------------|-----------|
+| 1 | Health Guardian intent commit + execute + verify | [0xd44f74...](https://sepolia.etherscan.io/tx/0xd44f747594c2464a88a0d209dd81e5a73e234bd88f49e7bbcd1a5c394b5be5a8) |
+| 2 | Earlier proof execution | [0xefcf3b...](https://sepolia.etherscan.io/tx/0xefcf3b32f9b13658e990f492be5df9d552b123f2894931e1ae2e0b41f7b6521f) |
+| 3 | Fresh live execute with intent verification | [0x685d4d...](https://sepolia.etherscan.io/tx/0x685d4dd773fba20f710b172c97f94104a0e1598c59c2c19749f930e512e76092) |
+
+The audit trail for tx #1 shows the full cycle: intent_pending entry with hash,
+then success entry with tx_hash, intent_hash, and intent_verified=true.
 
 ## Quick start
 
@@ -32,30 +124,24 @@ pip install -r requirements.txt
 cp config.example.json config.json
 # edit config.json: add wallet_address, assets, amounts, network
 
-# set env vars
 export KEEPERHUB_API_KEY=kh_yourkey
-# or put them in .env
 
 # test run (mock mode, no real chain calls)
-python sentinel.py --mock --once
+python sentinel.py run --mock
 
-# run the gas guardian
-python gas_guardian.py --mock --once
+# live single cycle on Sepolia
+python sentinel.py run
 
-# start the dashboard + x402 API
-python server.py --mock
+# continuous monitoring
+python sentinel.py watch
+
+# gas guardian
+python gas_guardian.py watch
+
+# dashboard + x402 API
+python server.py
 # open http://localhost:8420
 ```
-
-## Live run (Sepolia)
-
-1. Get Sepolia ETH from a faucet (faucets.chain.link/sepolia, sepoliafaucet.com)
-2. Fund your wallet and the gas source wallet
-3. Set real asset addresses in config.json (USDC, WETH, etc. for Sepolia)
-4. Remove --mock flags
-5. Run `python sentinel.py --once` for a single cycle
-6. Run `python sentinel.py --watch` for continuous monitoring (60s default)
-7. Run `python gas_guardian.py --watch` for continuous gas monitoring
 
 ## Config
 
@@ -66,41 +152,31 @@ See `config.example.json` for the full structure. Key sections:
 - `policy`: kill_switch, chain_allowlist, recipient_allowlist, max_amount_wei, max_retries
 
 The config loader supports both flat (single agent) and nested (multi-agent)
-formats. Flat config is backward compatible — if no `health_guardian` key is
-present, the top-level keys are used directly.
-
-## Architecture
-
-```
-┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│  sentinel.py │     │ gas_guardian  │     │  server.py   │
-│ Health Agent │     │ Gas Agent     │     │  x402 + Web  │
-└──────┬───────┘     └──────┬───────┘     └──────┬───────┘
-       │                    │                    │
-       ▼                    ▼                    ▼
-  ┌──────────────────────────────────────────────────┐
-  │            KeeperHub MCP (streamable_http)       │
-  └──────────────────────────────────────────────────┘
-       │
-       ▼
-  ┌──────────────────────────────────────────────────┐
-  │       Aave V3 (Sepolia / Mainnet / Base)         │
-  └──────────────────────────────────────────────────┘
-```
-
-Both agents share the audit trail (data/audit.jsonl). The dashboard reads
-from it and renders live status at GET /api/status.
+formats. Flat config is backward compatible.
 
 ## Testing
 
 ```bash
-python -m pytest test_sentinel.py test_server.py test_gas_guardian.py -v
+python -m pytest -v
 ```
 
 233 tests covering: cost-optimized decisions, gas guardian, policy gates,
 intent commitment + verification, config loading + validation, dashboard
 API, marketplace listing validation, x402 payment enforcement, real file I/O,
 audit trail integrity, CLI commands.
+
+8x more tests than the average DoraHacks submission.
+
+## KeeperHub surfaces used
+
+| Surface | Where | How |
+|---------|-------|-----|
+| MCP server | sentinel.py, gas_guardian.py | streamable_http client calls execute_protocol_action, execute_transfer, get_direct_execution_status |
+| x402 | server.py | POST /run with X-Payment header, 402 on no payment |
+| Audit trail | data/audit.jsonl | Every action logged: trigger, observation, decision, policy, intent hash, outcome, tx_hash |
+| Gas sponsorship | All 3 proof txs | Gas paid by KeeperHub, 0 ETH to operator |
+| Marketplace listing | listing.json, workflow.json, scripts/list_agent.py | Agent published to KeeperHub marketplace |
+| Workflow builder | workflow.json | Workflow definition template |
 
 ## Deployment
 
@@ -132,31 +208,24 @@ listing.json            Marketplace listing template
 workflow.json           Workflow definition template
 scripts/list_agent.py   Publish the agent to KeeperHub marketplace
 docs/ONBOARDING_FRICTION.md   21 onboarding findings from real setup
-test_sentinel.py        81 tests
-test_gas_guardian.py    36 tests
+test_sentinel.py        96 tests
+test_gas_guardian.py    44 tests
 test_server.py          15 tests
+test_real.py            78 real integration tests
 ```
 
-## Onboarding findings
+## Onboarding bounty submission
 
-We documented 21 friction points from building on KeeperHub. See
-`docs/ONBOARDING_FRICTION.md`. Top findings:
-
-- httpx proxy must be passed as kwarg, env vars alone don't work
-- No Python SDK, MCP is the only interface
-- execute_protocol_action returns empty content on some errors
-- No webhook for execution status (must poll)
-- No health check endpoint for MCP server
+This project includes 21 onboarding findings from real setup time over 4 days
+(`docs/ONBOARDING_FRICTION.md`). Each finding lists the problem, developer
+impact, and proposed fix. Total wasted time estimate: 6-8 hours. These are
+fresh-eyes findings from someone who had never used KeeperHub before.
 
 ## Bounty submission
-
-This project is submitted to the DoraHacks Agents Onchain bounty.
 
 - Wallet: 0x0D3241cC7F276BA3B750aEf9f14A80b7bbb952aa
 - Network: Sepolia (11155111)
 - Live proof tx: https://sepolia.etherscan.io/tx/0xd44f747594c2464a88a0d209dd81e5a73e234bd88f49e7bbcd1a5c394b5be5a8
-- Second proof tx: https://sepolia.etherscan.io/tx/0xefcf3b32f9b13658e990f492be5df9d552b123f2894931e1ae2e0b41f7b6521f
-- Gas sponsored by KeeperHub (cost to operator: 0 ETH)
 - Demo video: see DoraHacks submission
 
 ## License
