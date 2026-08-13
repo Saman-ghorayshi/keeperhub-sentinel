@@ -106,9 +106,11 @@ Three transactions executed through KeeperHub on Sepolia. All gas-sponsored
 
 | # | Description | Etherscan |
 |---|-------------|-----------|
-| 1 | Health Guardian intent commit + execute + verify | [0xd44f74...](https://sepolia.etherscan.io/tx/0xd44f747594c2464a88a0d209dd81e5a73e234bd88f49e7bbcd1a5c394b5be5a8) |
-| 2 | Earlier proof execution | [0xefcf3b...](https://sepolia.etherscan.io/tx/0xefcf3b32f9b13658e990f492be5df9d552b123f2894931e1ae2e0b41f7b6521f) |
-| 3 | Fresh live execute with intent verification | [0x685d4d...](https://sepolia.etherscan.io/tx/0x685d4dd773fba20f710b172c97f94104a0e1598c59c2c19749f930e512e76092) |
+| 1 | WETH wrap via execute_contract_call | [0x6b13f1...](https://sepolia.etherscan.io/tx/0x6b13f1290c8447ae6f14268fd280c2cb7acb2a22d9f712e52b727bf06b5feb82) |
+| 2 | WETH approve for Aave V3 pool | [0x1bdd8d...](https://sepolia.etherscan.io/tx/0x1bdd8d323b442e627e5a1109a9d9b0cffaad60f6566ea2779d5edcdb17bdad00) |
+| 3 | Health Guardian intent commit + execute + verify | [0xd44f74...](https://sepolia.etherscan.io/tx/0xd44f747594c2464a88a0d209dd81e5a73e234bd88f49e7bbcd1a5c394b5be5a8) |
+| 4 | Earlier proof execution | [0xefcf3b...](https://sepolia.etherscan.io/tx/0xefcf3b32f9b13658e990f492be5df9d552b123f2894931e1ae2e0b41f7b6521f) |
+| 5 | Fresh live execute with intent verification | [0x685d4d...](https://sepolia.etherscan.io/tx/0x685d4dd773fba20f710b172c97f94104a0e1598c59c2c19749f930e512e76092) |
 
 The audit trail for tx #1 shows the full cycle: intent_pending entry with hash,
 then success entry with tx_hash, intent_hash, and intent_verified=true.
@@ -174,7 +176,7 @@ audit trail integrity, CLI commands.
 | MCP server | sentinel.py, gas_guardian.py | streamable_http client calls execute_protocol_action, execute_transfer, get_direct_execution_status |
 | x402 | server.py | POST /run with X-Payment header, 402 on no payment |
 | Audit trail | data/audit.jsonl | Every action logged: trigger, observation, decision, policy, intent hash, outcome, tx_hash |
-| Gas sponsorship | All 3 proof txs | Gas paid by KeeperHub, 0 ETH to operator |
+| Gas sponsorship | All 5 proof txs | Gas paid by KeeperHub, 0 ETH to operator |
 | Marketplace listing | listing.json, workflow.json, scripts/list_agent.py | Agent published to KeeperHub marketplace |
 | Workflow builder | workflow.json | Workflow definition template |
 
@@ -225,7 +227,7 @@ fresh-eyes findings from someone who had never used KeeperHub before.
 
 - Wallet: 0x0D3241cC7F276BA3B750aEf9f14A80b7bbb952aa
 - Network: Sepolia (11155111)
-- Live proof tx: https://sepolia.etherscan.io/tx/0xd44f747594c2464a88a0d209dd81e5a73e234bd88f49e7bbcd1a5c394b5be5a8
+- Live proof tx: https://sepolia.etherscan.io/tx/0x6b13f1290c8447ae6f14268fd280c2cb7acb2a22d9f712e52b727bf06b5feb82
 - Demo video: see DoraHacks submission
 
 ## License

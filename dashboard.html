@@ -3,97 +3,302 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sentinel Dashboard</title>
+<title>Sentinel — Aave V3 Protection</title>
 <style>
+  :root {
+    --bg: #0a0e14;
+    --panel: #111720;
+    --panel-hi: #161e2a;
+    --border: #1e2a3a;
+    --text: #d1d9e0;
+    --dim: #6b7785;
+    --accent: #4f8cff;
+    --green: #2ee6a6;
+    --yellow: #f0c040;
+    --red: #f05858;
+    --mono: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", monospace; background: #0d1117; color: #c9d1d9; }
-  .container { max-width: 900px; margin: 0 auto; padding: 20px; }
-  h1 { font-size: 1.5em; margin-bottom: 4px; }
-  .subtitle { color: #8b949e; font-size: 0.85em; margin-bottom: 20px; }
-  .card { background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
-  .card h2 { font-size: 1em; margin-bottom: 12px; color: #58a6ff; }
-  .gauge { font-size: 2em; font-weight: bold; }
-  .green { color: #3fb950; }
-  .yellow { color: #d29922; }
-  .red { color: #f85149; }
-  .row { display: flex; gap: 16px; flex-wrap: wrap; }
-  .col { flex: 1; min-width: 200px; }
-  .stat { margin-bottom: 8px; }
-  .stat-label { color: #8b949e; font-size: 0.8em; }
-  .stat-value { font-size: 1.1em; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
-  th { text-align: left; padding: 6px 10px; border-bottom: 1px solid #30363d; color: #8b949e; }
-  td { padding: 6px 10px; border-bottom: 1px solid #21262d; }
-  .tag { padding: 2px 8px; border-radius: 12px; font-size: 0.75em; }
-  .tag-success { background: #1a3d1a; color: #3fb950; }
-  .tag-blocked { background: #3d1a1a; color: #f85149; }
-  .tag-noop { background: #2d2d1a; color: #d29922; }
-  .tag-warn { background: #3d2d1a; color: #d29922; }
-  .tag-error { background: #3d1a1a; color: #f85149; }
-  .agent-status { display: flex; gap: 20px; }
-  .agent { display: flex; align-items: center; gap: 6px; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; }
-  .dot-idle { background: #8b949e; }
-  .dot-running { background: #3fb950; }
-  .dot-error { background: #f85149; }
-  a { color: #58a6ff; text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .tx-link { font-family: monospace; font-size: 0.85em; }
-  .refresh-note { font-size: 0.75em; color: #8b949e; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* header */
+  .header {
+    background: linear-gradient(180deg, #0d1320 0%, var(--bg) 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 0 20px;
+  }
+  .header-inner { max-width: 1000px; margin: 0 auto; padding: 0 24px; }
+  .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .logo-mark {
+    width: 28px; height: 28px; border-radius: 6px;
+    background: linear-gradient(135deg, var(--accent), #7b5cff);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 800; color: #fff;
+  }
+  .logo-text { font-size: 1.25em; font-weight: 700; letter-spacing: -0.02em; }
+  .tagline { color: var(--dim); font-size: 0.85em; }
+  .net-badge {
+    display: inline-block; font-family: var(--mono); font-size: 0.7em;
+    padding: 2px 8px; border-radius: 4px; background: #1a2332;
+    color: var(--accent); margin-left: 8px;
+  }
+
+  /* layout */
+  .container { max-width: 1000px; margin: 0 auto; padding: 24px; }
+
+  /* top row: HF gauge + position + agents */
+  .grid-top { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  @media (max-width: 760px) { .grid-top { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card-label {
+    font-size: 0.7em; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--dim); margin-bottom: 12px;
+  }
+
+  /* health factor gauge */
+  .hf-gauge { font-family: var(--mono); font-size: 2.2em; font-weight: 700; line-height: 1; }
+  .hf-status { font-size: 0.8em; margin-top: 6px; color: var(--dim); }
+  .hf-bar {
+    height: 4px; border-radius: 2px; margin-top: 14px;
+    background: var(--border); position: relative;
+  }
+  .hf-bar-fill {
+    height: 100%; border-radius: 2px; transition: width 0.6s ease;
+  }
+  .hf-threshold-mark {
+    position: absolute; width: 2px; height: 10px; top: -3px;
+    background: var(--yellow); border-radius: 1px;
+  }
+
+  /* position stats */
+  .pos-row { display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .pos-label { color: var(--dim); font-size: 0.8em; }
+  .pos-value { font-family: var(--mono); font-size: 0.95em; }
+  .proof-link {
+    display: block; margin-top: 12px; padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono); font-size: 0.78em;
+    color: var(--accent); text-decoration: none;
+  }
+  .proof-link:hover { text-decoration: underline; }
+
+  /* agents */
+  .agent { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .agent:last-child { margin-bottom: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot-on { background: var(--green); box-shadow: 0 0 6px rgba(46,230,166,0.4); }
+  .dot-off { background: #3a4555; }
+  .dot-err { background: var(--red); box-shadow: 0 0 6px rgba(240,88,88,0.4); }
+  .agent-name { font-size: 0.85em; }
+  .agent-role { font-size: 0.7em; color: var(--dim); }
+
+  /* pipeline */
+  .pipeline-card { margin-bottom: 20px; }
+  .pipeline {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+    font-family: var(--mono); font-size: 0.72em;
+  }
+  .pipe-step {
+    padding: 6px 12px; border-radius: 6px; background: var(--panel-hi);
+    border: 1px solid var(--border); color: var(--text);
+  }
+  .pipe-arrow { color: var(--dim); }
+  .pipe-step-commit { border-color: var(--green); color: var(--green); }
+
+  /* audit table */
+  .table-card { margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82em; }
+  th {
+    text-align: left; padding: 8px 12px; font-weight: 600;
+    color: var(--dim); font-size: 0.75em; text-transform: uppercase;
+    letter-spacing: 0.05em; border-bottom: 1px solid var(--border);
+  }
+  td { padding: 8px 12px; border-bottom: 1px solid #161e2a; font-family: var(--mono); }
+  td:first-child { font-family: -apple-system, sans-serif; }
+  tr:hover td { background: rgba(79,140,255,0.04); }
+  .tag {
+    padding: 2px 8px; border-radius: 10px; font-size: 0.72em; font-weight: 600;
+  }
+  .tag-success { background: rgba(46,230,166,0.12); color: var(--green); }
+  .tag-blocked { background: rgba(240,88,88,0.12); color: var(--red); }
+  .tag-noop { background: rgba(107,119,133,0.15); color: var(--dim); }
+  .tag-warn { background: rgba(240,192,64,0.12); color: var(--yellow); }
+  .tag-error { background: rgba(240,88,88,0.12); color: var(--red); }
+  .tag-intent { background: rgba(79,140,255,0.12); color: var(--accent); }
+  .intent-check { font-size: 1.1em; }
+  .intent-yes { color: var(--green); }
+  .intent-no { color: var(--red); }
+
+  /* stats bar */
+  .stats-bar {
+    display: flex; gap: 24px; font-size: 0.78em; color: var(--dim);
+    margin-bottom: 20px; flex-wrap: wrap;
+  }
+  .stat-item { display: flex; align-items: center; gap: 6px; }
+  .stat-num { color: var(--text); font-family: var(--mono); font-weight: 600; }
+
+  .footer {
+    color: var(--dim); font-size: 0.72em; text-align: center;
+    padding: 16px 0 24px;
+  }
+  .footer a { color: var(--accent); text-decoration: none; }
 </style>
 </head>
 <body>
-<div class="container">
-  <h1>Sentinel Dashboard</h1>
-  <div class="subtitle">Aave V3 Wallet Survival Suite — <span id="network">--</span> | <span id="wallet">--</span></div>
 
-  <div class="row">
-    <div class="col card">
-      <h2>Health Factor</h2>
-      <div class="gauge" id="hf-gauge">--</div>
+<div class="header">
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-mark">S</div>
+      <div class="logo-text">Sentinel</div>
+      <span class="net-badge" id="network">--</span>
     </div>
-    <div class="col card">
-      <h2>Position</h2>
-      <div class="stat"><span class="stat-label">Collateral (ETH):</span> <span class="stat-value" id="collateral">--</span></div>
-      <div class="stat"><span class="stat-label">Debt (ETH):</span> <span class="stat-value" id="debt">--</span></div>
-      <div class="stat"><span class="stat-label">Proof TX:</span> <a class="tx-link" id="proof-tx" target="_blank">--</a></div>
-    </div>
-    <div class="col card">
-      <h2>Agents</h2>
-      <div class="agent-status">
-        <div class="agent"><span class="dot dot-idle" id="dot-health"></span> Health Guardian</div>
-        <div class="agent"><span class="dot dot-idle" id="dot-gas"></span> Gas Guardian</div>
+    <div class="tagline">Two-agent Aave V3 protection system
+    &middot; <span id="wallet">--</span></div>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="stats-bar">
+    <div class="stat-item">Agents: <span class="stat-num" id="stat-agents">2</span></div>
+    <div class="stat-item">Tests: <span class="stat-num">233</span></div>
+    <div class="stat-item">Proof txs: <span class="stat-num" id="stat-txs">0</span></div>
+    <div class="stat-item">Audit entries: <span class="stat-num" id="stat-entries">0</span></div>
+  </div>
+
+  <div class="grid-top">
+
+    <div class="card">
+      <div class="card-label">Health Factor</div>
+      <div class="hf-gauge" id="hf-gauge">--</div>
+      <div class="hf-status" id="hf-status">awaiting data</div>
+      <div class="hf-bar">
+        <div class="hf-bar-fill" id="hf-bar-fill" style="width:0%"></div>
+        <div class="hf-threshold-mark" id="hf-threshold" style="left:75%"></div>
       </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Position</div>
+      <div class="pos-row"><span class="pos-label">Collateral</span><span class="pos-value" id="collateral">--</span></div>
+      <div class="pos-row"><span class="pos-label">Debt</span><span class="pos-value" id="debt">--</span></div>
+      <div class="pos-row"><span class="pos-label">Liquidation</span><span class="pos-value" id="liq-thresh">--</span></div>
+      <a class="proof-link" id="proof-tx" target="_blank">No proof tx yet</a>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Agents</div>
+      <div class="agent">
+        <span class="dot dot-off" id="dot-health"></span>
+        <div>
+          <div class="agent-name">Health Guardian</div>
+          <div class="agent-role">Aave V3 HF monitor</div>
+        </div>
+      </div>
+      <div class="agent">
+        <span class="dot dot-off" id="dot-gas"></span>
+        <div>
+          <div class="agent-name">Gas Guardian</div>
+          <div class="agent-role">ETH balance topup</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="card pipeline-card">
+    <div class="card-label">Execution Pipeline</div>
+    <div class="pipeline">
+      <span class="pipe-step">Observe</span><span class="pipe-arrow">&rarr;</span>
+      <span class="pipe-step">Decide</span><span class="pipe-arrow">&rarr;</span>
+      <span class="pipe-step">Policy</span><span class="pipe-arrow">&rarr;</span>
+      <span class="pipe-step pipe-step-commit">Intent Commit</span><span class="pipe-arrow">&rarr;</span>
+      <span class="pipe-step">Execute</span><span class="pipe-arrow">&rarr;</span>
+      <span class="pipe-step pipe-step-commit">Verify Intent</span><span class="pipe-arrow">&rarr;</span>
+      <span class="pipe-step">Audit</span>
     </div>
   </div>
 
-  <div class="card">
-    <h2>Recent Actions</h2>
+  <div class="card table-card">
+    <div class="card-label">Recent Actions</div>
     <table>
       <thead>
-        <tr><th>Time</th><th>Trigger</th><th>Action</th><th>Outcome</th><th>TX Hash</th><th>Intent</th></tr>
+        <tr>
+          <th>Time</th><th>Trigger</th><th>Action</th><th>Outcome</th><th>TX</th><th>Intent</th>
+        </tr>
       </thead>
       <tbody id="audit-table">
-        <tr><td colspan="6">No records yet.</td></tr>
+        <tr><td colspan="6" style="text-align:center;color:var(--dim)">No records yet</td></tr>
       </tbody>
     </table>
   </div>
-  <div class="refresh-note">Auto-refreshing every 10 seconds</div>
+
+  <div class="footer">
+    Built on <a href="https://app.keeperhub.com" target="_blank">KeeperHub</a> MCP
+    &middot; <a href="https://github.com/Saman-ghorayshi/keeperhub-sentinel" target="_blank">GitHub</a>
+    &middot; Auto-refresh 10s
+  </div>
+
 </div>
 
 <script>
+const THRESHOLD = 1.5;
+
 async function fetchStatus() {
   try {
     const res = await fetch('/api/status');
     const data = await res.json();
 
     document.getElementById('network').textContent = data.network || '--';
-    document.getElementById('wallet').textContent = (data.wallet || '--').slice(0, 10) + '...';
+    document.getElementById('wallet').textContent = data.wallet ? data.wallet.slice(0,10) + '...' : '--';
 
+    const entries = data.recent_audit || [];
+    document.getElementById('stat-entries').textContent = entries.length;
+
+    // health factor
     const hf = data.health_factor;
     const gauge = document.getElementById('hf-gauge');
-    gauge.textContent = hf != null ? hf.toFixed(4) : '--';
-    gauge.className = 'gauge ' + (hf >= 1.5 ? 'green' : hf >= 1.2 ? 'yellow' : 'red');
+    const hfStatus = document.getElementById('hf-status');
+    const barFill = document.getElementById('hf-bar-fill');
+    const thresholdMark = document.getElementById('hf-threshold');
+
+    if (hf != null && isFinite(hf)) {
+      gauge.textContent = hf.toFixed(4);
+      if (hf >= THRESHOLD) {
+        gauge.style.color = 'var(--green)';
+        hfStatus.textContent = 'safe';
+      } else if (hf >= 1.2) {
+        gauge.style.color = 'var(--yellow)';
+        hfStatus.textContent = 'warning zone';
+      } else {
+        gauge.style.color = 'var(--red)';
+        hfStatus.textContent = 'critical';
+      }
+      const pct = Math.min(100, (hf / 2.0) * 100);
+      barFill.style.width = pct + '%';
+      barFill.style.background = hf >= THRESHOLD ? 'var(--green)' : hf >= 1.2 ? 'var(--yellow)' : 'var(--red)';
+      thresholdMark.style.left = (THRESHOLD / 2.0 * 100) + '%';
+    } else if (hf != null && !isFinite(hf)) {
+      gauge.textContent = '\u221e';
+      gauge.style.color = 'var(--green)';
+      hfStatus.textContent = 'no debt';
+      barFill.style.width = '100%';
+      barFill.style.background = 'var(--green)';
+    }
 
     document.getElementById('collateral').textContent = (data.total_collateral_eth || 0).toFixed(4);
     document.getElementById('debt').textContent = (data.total_debt_eth || 0).toFixed(4);
@@ -101,45 +306,55 @@ async function fetchStatus() {
     // proof tx
     const proofTx = document.getElementById('proof-tx');
     if (data.proof_tx) {
-      proofTx.textContent = data.proof_tx.slice(0, 16) + '...';
+      proofTx.textContent = data.proof_tx.slice(0,18) + '...';
       const net = data.network === '1' ? '' : (data.network + '.');
-      proofTx.href = `https://${net}etherscan.io/tx/${data.proof_tx}`;
+      proofTx.href = 'https://' + net + 'etherscan.io/tx/' + data.proof_tx;
     }
 
+    // count proof txs
+    let txCount = 0;
+    entries.forEach(e => {
+      if (e.tx_hash && e.tx_hash.startsWith('0x') && !e.tx_hash.startsWith('0xMOCK')) txCount++;
+    });
+    document.getElementById('stat-txs').textContent = txCount;
+
     // agent status
-    const hgStatus = data.agents ? data.agents.health_guardian : 'idle';
-    const ggStatus = data.agents ? data.agents.gas_guardian : 'idle';
-    document.getElementById('dot-health').className = 'dot dot-' + (hgStatus === 'running' ? 'running' : hgStatus === 'error' ? 'error' : 'idle');
-    document.getElementById('dot-gas').className = 'dot dot-' + (ggStatus === 'running' ? 'running' : ggStatus === 'error' ? 'error' : 'idle');
+    const hg = data.agents ? data.agents.health_guardian : 'idle';
+    const gg = data.agents ? data.agents.gas_guardian : 'idle';
+    const dotH = document.getElementById('dot-health');
+    const dotG = document.getElementById('dot-gas');
+    dotH.className = 'dot dot-' + (hg === 'running' ? 'on' : hg === 'error' ? 'err' : 'off');
+    dotG.className = 'dot dot-' + (gg === 'running' ? 'on' : gg === 'error' ? 'err' : 'off');
 
     // audit table
     const tbody = document.getElementById('audit-table');
-    const entries = data.recent_audit || [];
     if (entries.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6">No records yet.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--dim)">No records yet</td></tr>';
     } else {
-      tbody.innerHTML = entries.slice(-20).reverse().map(e => {
-        const ts = e.at ? new Date(e.at * 1000).toLocaleString() : '--';
-        const trigger = e.trigger || e.intent || '--';
+      tbody.innerHTML = entries.slice(-25).reverse().map(e => {
+        const ts = e.at ? new Date(e.at * 1000).toLocaleTimeString() : '--';
+        const trigger = e.trigger || (e.intent === 'pending' ? 'intent' : '--');
         const action = e.action || (e.decision ? e.decision.action : '--');
         const outcome = e.outcome || '--';
-        const txHash = e.tx_hash || '--';
-        const txShort = txHash !== '--' ? txHash.slice(0, 16) + '...' : '--';
-        const intent = e.intent_verified !== undefined ?
-          (e.intent_verified ? '✓' : '✗') : '--';
+        const tx = e.tx_hash || '';
+        const txShort = tx && tx.startsWith('0x') && !tx.startsWith('0xMOCK')
+          ? '<a href="https://' + (data.network === '1' ? '' : data.network + '.') + 'etherscan.io/tx/' + tx + '" target="_blank" style="color:var(--accent);text-decoration:none">' + tx.slice(0,10) + '...</a>'
+          : tx.startsWith('0xMOCK') ? '<span style="color:var(--dim)">mock</span>' : '--';
+        let intent = '<span style="color:var(--dim)">--</span>';
+        if (e.intent_verified !== undefined) {
+          intent = e.intent_verified
+            ? '<span class="intent-check intent-yes">\u2713</span>'
+            : '<span class="intent-check intent-no">\u2717</span>';
+        } else if (e.intent === 'pending') {
+          intent = '<span class="tag tag-intent">pending</span>';
+        }
         let tagClass = 'tag-noop';
         if (outcome === 'success') tagClass = 'tag-success';
         else if (outcome === 'blocked') tagClass = 'tag-blocked';
         else if (outcome === 'warn') tagClass = 'tag-warn';
         else if (outcome === 'error' || outcome === 'failed') tagClass = 'tag-error';
-        return `<tr>
-          <td>${ts}</td>
-          <td>${trigger}</td>
-          <td>${action}</td>
-          <td><span class="tag ${tagClass}">${outcome}</span></td>
-          <td>${txShort}</td>
-          <td>${intent}</td>
-        </tr>`;
+        else if (outcome === 'intent_pending') tagClass = 'tag-intent';
+        return '<tr><td>' + ts + '</td><td>' + trigger + '</td><td>' + action + '</td><td><span class="tag ' + tagClass + '">' + outcome + '</span></td><td>' + txShort + '</td><td>' + intent + '</td></tr>';
       }).join('');
     }
   } catch (err) {
