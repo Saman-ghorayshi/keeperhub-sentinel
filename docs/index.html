@@ -185,21 +185,7 @@ code{font-family:'Courier New',monospace}
 <section>
   <div class="container">
     <h2>Architecture</h2>
-    <pre><code>+--------------+     +--------------+     +--------------+
-|  sentinel.py |     | gas_guardian |     |  server.py   |
-| Health Agent |     |  Gas Agent   |     |  x402 + Web  |
-+------+-------+     +------+-------+     +------+-------+
-       |                    |                    |
-       v                    v                    v
-  +----------------------------------------------+
-  |       KeeperHub MCP (streamable_http)        |
-  |  execute_protocol_action · execute_transfer  |
-  +----------------------------------------------+
-       |
-       v
-  +----------------------------------------------+
-  |        Aave V3 (Sepolia / Mainnet)           |
-  +----------------------------------------------+</code></pre>
+    <img src="architecture.svg" alt="Sentinel architecture diagram" style="width:100%;max-width:900px;border-radius:8px;border:1px solid var(--border);margin:24px 0">
   </div>
 </section>
 

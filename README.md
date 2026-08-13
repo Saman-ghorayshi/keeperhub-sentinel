@@ -7,6 +7,8 @@ commit intent hashes before executing, and verify them after.
 Built on [KeeperHub](https://app.keeperhub.com) MCP. Submitted to the DoraHacks
 Agents Onchain Hackathon.
 
+> Try the interactive landing page: https://saman-ghorayshi.github.io/keeperhub-sentinel/
+
 ## Why this exists
 
 When an AI agent manages a DeFi position, the hard part is not deciding what to
@@ -81,23 +83,7 @@ Top findings:
 
 ## Architecture
 
-```
-┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│  sentinel.py │     │ gas_guardian │     │  server.py   │
-│ Health Agent │     │ Gas Agent     │     │  x402 + Web  │
-└──────┬───────┘     └──────┬───────┘     └──────┬───────┘
-       │                    │                    │
-       ▼                    ▼                    ▼
-  ┌──────────────────────────────────────────────────────┐
-  │            KeeperHub MCP (streamable_http)            │
-  │   execute_protocol_action · execute_transfer · poll   │
-  └──────────────────────────────────────────────────────┘
-       │
-       ▼
-  ┌──────────────────────────────────────────────────────┐
-  │       Aave V3 (Sepolia / Mainnet / Base)             │
-  └──────────────────────────────────────────────────────┘
-```
+![Architecture](docs/architecture.svg)
 
 ## Live proof transactions
 
