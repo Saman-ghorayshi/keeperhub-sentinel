@@ -125,7 +125,7 @@ async function fetchStatus() {
         const outcome = e.outcome || '--';
         const txHash = e.tx_hash || '--';
         const txShort = txHash !== '--' ? txHash.slice(0, 16) + '...' : '--';
-        const intent = e.intintent_verified !== undefined ?
+        const intent = e.intent_verified !== undefined ?
           (e.intent_verified ? '✓' : '✗') : '--';
         let tagClass = 'tag-noop';
         if (outcome === 'success') tagClass = 'tag-success';

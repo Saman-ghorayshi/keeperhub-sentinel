@@ -97,9 +97,10 @@ from it and renders live status at GET /api/status.
 python -m pytest test_sentinel.py test_server.py test_gas_guardian.py -v
 ```
 
-132 tests covering: cost-optimized decisions, gas guardian, policy gates,
+233 tests covering: cost-optimized decisions, gas guardian, policy gates,
 intent commitment + verification, config loading + validation, dashboard
-API, marketplace listing validation, x402 payment enforcement.
+API, marketplace listing validation, x402 payment enforcement, real file I/O,
+audit trail integrity, CLI commands.
 
 ## Deployment
 
@@ -153,8 +154,10 @@ This project is submitted to the DoraHacks Agents Onchain bounty.
 
 - Wallet: 0x0D3241cC7F276BA3B750aEf9f14A80b7bbb952aa
 - Network: Sepolia (11155111)
-- Demo video: see submission
-- Live deployment: see submission
+- Live proof tx: https://sepolia.etherscan.io/tx/0xd44f747594c2464a88a0d209dd81e5a73e234bd88f49e7bbcd1a5c394b5be5a8
+- Second proof tx: https://sepolia.etherscan.io/tx/0xefcf3b32f9b13658e990f492be5df9d552b123f2894931e1ae2e0b41f7b6521f
+- Gas sponsored by KeeperHub (cost to operator: 0 ETH)
+- Demo video: see DoraHacks submission
 
 ## License
 
