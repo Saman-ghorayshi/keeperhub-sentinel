@@ -5,3 +5,4 @@ __pycache__/
 .venv/
 .pytest_cache/
 DEMO_RECORDING.md
+VIDEO_SCRIPT.md
