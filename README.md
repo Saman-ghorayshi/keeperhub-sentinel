@@ -1,13 +1,18 @@
 # Sentinel — Two-Agent Aave V3 Protection System
 
-An autonomous agent system that keeps an Aave V3 lending position alive without
-human intervention. Two agents share one audit trail, enforce safety policy,
-commit intent hashes before executing, and verify them after.
+<p align="left">
+  <a href="https://saman-ghorayshi.github.io/keeperhub-sentinel/"><img alt="Live Site" src="https://img.shields.io/badge/site-live-3fb97a"></a>
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.11%2B-3776ab">
+  <img alt="Protocol" src="https://img.shields.io/badge/Aave%20V3-KeeperHub%20MCP%20%2B%20x402-6f42c1">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-233%20pytest-2ea44f">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-8b949e"></a>
+</p>
 
-Built on [KeeperHub](https://app.keeperhub.com) MCP. Submitted to the DoraHacks
-Agents Onchain Hackathon.
+An autonomous agent system that keeps an Aave V3 lending position alive without human intervention. Two agents share one append-only audit trail, enforce safety policy gates, commit **SHA3-256 intent hashes** before executing, and verify them after.
 
-> Try the interactive landing page: https://saman-ghorayshi.github.io/keeperhub-sentinel/
+[Live Site](https://saman-ghorayshi.github.io/keeperhub-sentinel/) · [Onboarding Findings (22)](docs/ONBOARDING_FRICTION.md) · [Proof Tx #1 (Sepolia)](https://sepolia.etherscan.io/tx/0x6b13f1290c8447ae6f14268fd280c2cb7acb2a22d9f712e52b727bf06b5feb82)
+
+Built on [KeeperHub](https://app.keeperhub.com) MCP. Submitted to the DoraHacks Agents Onchain Hackathon.
 
 ## Why this exists
 
@@ -83,7 +88,17 @@ Top findings:
 
 ## Architecture
 
-![Architecture](docs/architecture.svg)
+```mermaid
+flowchart TB
+    S["sentinel.py<br/>Health Guardian"] --> MCP["KeeperHub MCP<br/>(streamable_http)"]
+    G["gas_guardian.py<br/>Gas Guardian"] --> MCP
+    X["server.py<br/>x402 API + Dashboard"] --> MCP
+    S --> POL["Policy Gates<br/>Kill switch · Allowlists · Caps · Cooldowns"]
+    POL --> IC["SHA3-256 Intent Commit<br/>(data/audit.jsonl)"]
+    IC --> MCP
+    MCP --> AAVE["Aave V3<br/>(Sepolia / Mainnet / Base)"]
+    AAVE --> VER["Verify Executed Intent<br/>vs Committed Hash"]
+```
 
 ## Live proof transactions
 
