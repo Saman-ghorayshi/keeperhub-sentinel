@@ -1,244 +1,467 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sentinel — Two-Agent Aave V3 Protection</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230A2E23'/%3E%3Cpath d='M16 5l9 4v7c0 5-3.8 8.8-9 11-5.2-2.2-9-6-9-11V9l9-4z' fill='none' stroke='%239A6B2F' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='15' r='3' fill='%23FAF7F2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0a0e14;--panel:#111720;--border:#1e2a3a;--text:#d1d9e0;--dim:#6b7785;--accent:#4f8cff;--green:#2ee6a6;--yellow:#f0c040}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.6}
-.container{max-width:960px;margin:0 auto;padding:0 24px}
-a{color:var(--accent);text-decoration:none}
-a:hover{text-decoration:underline}
+  :root,
+  [data-theme="light"] {
+    --bg: #faf7f2;
+    --panel: #ffffff;
+    --well: #f1ece2;
+    --line: rgba(10, 46, 35, 0.14);
+    --line-strong: rgba(10, 46, 35, 0.28);
+    --ink: #0f1d18;
+    --forest: #0a2e23;
+    --muted: #4b5c55;
+    --dim: #708079;
+    --brass: #9a6b2f;
+    --brass-soft: rgba(154, 107, 47, 0.12);
+    --ok: #047857;
+    --ok-soft: rgba(4, 120, 87, 0.10);
+    --red: #b91c1c;
+    --red-soft: rgba(185, 28, 28, 0.10);
+    --serif: "Newsreader", Georgia, serif;
+    --sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --bg: #081310;
+    --panel: #0e1e19;
+    --well: #060f0c;
+    --line: rgba(214, 195, 160, 0.14);
+    --line-strong: rgba(214, 195, 160, 0.28);
+    --ink: #f3efe6;
+    --forest: #e8d5b2;
+    --muted: #a1b2ab;
+    --dim: #6f827a;
+    --brass: #d4a662;
+    --brass-soft: rgba(212, 166, 98, 0.14);
+    --ok: #34d399;
+    --ok-soft: rgba(52, 211, 153, 0.14);
+    --red: #f87171;
+    --red-soft: rgba(248, 113, 113, 0.14);
+    color-scheme: dark;
+  }
 
-/* Hero */
-.hero{text-align:center;padding:120px 24px 80px}
-.hero h1{font-size:56px;font-weight:700;margin-bottom:12px;letter-spacing:-1px}
-.hero .tagline{font-size:22px;color:var(--accent);margin-bottom:24px}
-.hero .sub{font-size:16px;color:var(--dim);max-width:600px;margin:0 auto 40px}
-.hero .stats{display:flex;justify-content:center;gap:48px;flex-wrap:wrap}
-.hero .stat{text-align:center}
-.hero .stat .num{font-size:32px;font-weight:700;color:var(--green)}
-.hero .stat .label{font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; overflow-x: clip; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: var(--sans); line-height: 1.6;
+    -webkit-font-smoothing: antialiased; overflow-x: clip;
+  }
+  a { color: var(--forest); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
 
-/* Section */
-section{padding:60px 0;border-top:1px solid var(--border)}
-section h2{font-size:28px;margin-bottom:24px}
-section h3{font-size:18px;color:var(--accent);margin:32px 0 12px}
+  nav {
+    position: sticky; top: 0; z-index: 40;
+    background: color-mix(in srgb, var(--bg) 93%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .nav-inner {
+    max-width: 1120px; margin: 0 auto; padding: 0 22px; height: 58px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 20px; font-weight: 600; color: var(--forest); white-space: nowrap; }
+  .brand:hover { text-decoration: none; }
+  .links { display: flex; align-items: center; gap: 16px; font-family: var(--mono); font-size: 11.5px; }
+  .links a { color: var(--muted); white-space: nowrap; }
+  .links a:hover { color: var(--forest); text-decoration: none; }
+  .theme-btn {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    padding: 5px 10px; border-radius: 4px; cursor: pointer;
+    border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+  }
 
-/* Pipeline */
-.pipeline{font-family:'Courier New',monospace;font-size:16px;text-align:center;padding:24px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--green);margin-bottom:32px}
+  /* Asymmetric Editorial Hero */
+  .hero {
+    padding: 48px 0 44px;
+    display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 34px; align-items: center;
+  }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass);
+    border-bottom: 1.5px solid var(--brass); padding-bottom: 5px; margin-bottom: 16px;
+  }
+  .hero h1 {
+    font-family: var(--serif); font-size: clamp(2.45rem, 4.6vw, 3.8rem);
+    font-weight: 400; line-height: 1.04; letter-spacing: -0.02em; color: var(--forest);
+  }
+  .hero h1 em { font-style: italic; color: var(--brass); }
+  .hero-lead { margin-top: 16px; font-size: 15.5px; color: var(--muted); max-width: 500px; }
+  .kpi-ledger {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-top: 26px; border: 1px solid var(--line-strong); background: var(--panel);
+    border-radius: 6px; overflow: hidden;
+  }
+  .kpi-cell { padding: 12px 12px; border-right: 1px solid var(--line); }
+  .kpi-cell:last-child { border-right: 0; }
+  .kpi-val { font-family: var(--serif); font-size: 26px; font-weight: 600; color: var(--forest); line-height: 1.1; }
+  .kpi-lbl { font-family: var(--mono); font-size: 9.5px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 3px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .btn {
+    display: inline-flex; align-items: center; padding: 10px 20px; border-radius: 5px;
+    font-size: 13.5px; font-weight: 600; border: 1px solid transparent;
+  }
+  .btn:hover { text-decoration: none; }
+  .btn-primary { background: var(--forest); color: #faf7f2; }
+  [data-theme="dark"] .btn-primary { color: #081310; }
+  .btn-ghost { background: var(--panel); border-color: var(--line-strong); color: var(--ink); }
 
-/* Cards */
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:32px}
-@media(max-width:640px){.cards{grid-template-columns:1fr}}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:24px}
-.card h3{margin-top:0}
-.card ul{list-style:none;padding:0}
-.card li{padding:6px 0;color:var(--text);font-size:14px}
-.card li:before{content:'› ';color:var(--accent)}
+  /* Interactive Aave V3 Health Factor & 7-Gate Simulator */
+  .sim-panel {
+    background: var(--panel); border: 1px solid var(--line-strong);
+    border-radius: 8px; overflow: hidden;
+    box-shadow: 0 18px 42px -24px rgba(10, 46, 35, 0.28);
+  }
+  .sim-hd {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 16px; background: var(--well); border-bottom: 1px solid var(--line);
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .sim-body { padding: 18px; }
+  .hf-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .hf-num { font-family: var(--serif); font-size: 46px; font-weight: 600; line-height: 1; color: var(--ok); }
+  .hf-num.warn { color: var(--brass); }
+  .hf-num.crit { color: var(--red); }
+  .hf-badge { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); }
+  .hf-badge.warn { background: var(--brass-soft); color: var(--brass); }
+  .hf-badge.crit { background: var(--red-soft); color: var(--red); }
+  .slider-row { margin-bottom: 14px; }
+  .slider-head { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11.5px; margin-bottom: 5px; }
+  .slider-row input[type="range"] { width: 100%; accent-color: var(--brass); cursor: pointer; }
+  .action-box {
+    background: var(--well); border: 1px solid var(--line); border-radius: 6px;
+    padding: 11px 13px; margin-bottom: 12px; font-size: 12.5px;
+  }
+  .action-box strong { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--forest); margin-bottom: 2px; }
+  .gates { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
+  .gate {
+    font-family: var(--mono); font-size: 8.5px; font-weight: 700; text-align: center;
+    padding: 6px 2px; border-radius: 4px; border: 1px solid var(--line);
+    background: var(--well); color: var(--dim); text-transform: uppercase;
+  }
+  .gate.pass { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+  .gate.fire { border-color: var(--brass); background: var(--brass-soft); color: var(--brass); }
+  .intent-hash {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    background: var(--well); border: 1px solid var(--line); border-radius: 4px;
+    padding: 8px 10px; word-break: break-all;
+  }
 
-/* Tx table */
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:12px;border-bottom:1px solid var(--border)}
-th{color:var(--dim);text-transform:uppercase;font-size:12px;letter-spacing:1px}
-td a{font-family:monospace;font-size:13px}
-.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
-.badge-green{background:rgba(46,230,166,.15);color:var(--green)}
+  section { padding: 48px 0; border-top: 1px solid var(--line-strong); }
+  .sec-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .sec-hd h2 { font-family: var(--serif); font-size: 32px; font-weight: 400; color: var(--forest); }
+  .sec-idx { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--brass); letter-spacing: 0.1em; text-transform: uppercase; }
+  .sub { color: var(--muted); font-size: 14.5px; max-width: 720px; margin-bottom: 24px; }
 
-/* What makes it different */
-.diff{display:grid;grid-template-columns:1fr;gap:16px}
-.diff-item{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:20px}
-.diff-item h3{margin:0 0 8px;font-size:16px}
-.diff-item p{font-size:14px;color:var(--dim)}
+  .cards-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; padding: 22px; }
+  .card h3 { font-family: var(--serif); font-size: 22px; font-weight: 600; color: var(--forest); margin-bottom: 4px; }
+  .card-sub { font-family: var(--mono); font-size: 11.5px; color: var(--brass); margin-bottom: 14px; }
+  .card ul { list-style: none; }
+  .card li { padding: 5px 0; font-size: 13.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .card li:last-child { border-bottom: 0; }
 
-/* Footer */
-footer{text-align:center;padding:48px 0;border-top:1px solid var(--border);color:var(--dim);font-size:14px}
-footer a{margin:0 12px}
+  .diff-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .diff-card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 18px; }
+  .diff-card h3 { font-size: 15px; color: var(--forest); margin-bottom: 6px; }
+  .diff-card p { font-size: 13px; color: var(--muted); line-height: 1.55; }
 
-/* Code block */
-pre{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:20px;overflow-x:auto;font-size:13px;line-height:1.5;color:var(--text)}
-code{font-family:'Courier New',monospace}
+  .arch-frame { background: #0a1713; border: 1px solid var(--line-strong); border-radius: 6px; padding: 14px; overflow: hidden; }
+  .arch-frame img { display: block; width: 100%; height: auto; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); }
+  table { width: 100%; border-collapse: collapse; min-width: 520px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  th { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; background: var(--well); color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  td a { font-family: var(--mono); font-size: 12.5px; color: var(--ok); }
+
+  .code-box { background: #0c1714; border-radius: 6px; overflow: hidden; border: 1px solid var(--line-strong); }
+  .code-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: #12241f; font-family: var(--mono); font-size: 11px; color: #b7c9c1; }
+  .copy-btn { font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: #f3efe6; cursor: pointer; }
+  pre { padding: 16px 18px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.62; color: #e8f0ec; }
+
+  footer {
+    border-top: 1px solid var(--line-strong); padding: 26px 0 44px;
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--dim);
+  }
+  footer a { color: var(--forest); font-weight: 600; }
+
+  @media (max-width: 920px) {
+    .hero, .cards-2, .diff-grid { grid-template-columns: 1fr; }
+    .kpi-ledger { grid-template-columns: repeat(2, 1fr); }
+    .kpi-cell:nth-child(2) { border-right: 0; }
+    .kpi-cell:nth-child(1), .kpi-cell:nth-child(2) { border-bottom: 1px solid var(--line); }
+    .gates { grid-template-columns: repeat(4, 1fr); }
+  }
+  @media (max-width: 640px) { .links a.hide-sm { display: none; } }
 </style>
 </head>
 <body>
-
-<div class="hero">
-  <h1>Sentinel</h1>
-  <div class="tagline">Two-Agent Aave V3 Protection System</div>
-  <div class="sub">Two autonomous agents that keep an Aave V3 lending position alive without human intervention. Built on KeeperHub MCP.</div>
-  <div class="stats">
-    <div class="stat"><div class="num">233</div><div class="label">Tests Passing</div></div>
-    <div class="stat"><div class="num">5</div><div class="label">On-Chain Txs</div></div>
-    <div class="stat"><div class="num">1,350</div><div class="label">Lines of Code</div></div>
-    <div class="stat"><div class="num">0</div><div class="label">ETH Gas Cost</div></div>
+<nav>
+  <div class="nav-inner">
+    <a class="brand" href="#">Sentinel</a>
+    <div class="links">
+      <a class="hide-sm" href="#simulator">Simulator</a>
+      <a class="hide-sm" href="#agents">Agents</a>
+      <a class="hide-sm" href="#txs">Proof Txs</a>
+      <a class="hide-sm" href="#bounty">Bounty</a>
+      <a class="hide-sm" href="#quickstart">Quick Start</a>
+      <a href="https://github.com/Saman-ghorayshi/keeperhub-sentinel">GitHub</a>
+      <button type="button" class="theme-btn" id="themeBtn">Vault</button>
+    </div>
   </div>
-</div>
+</nav>
 
-<section>
-  <div class="container">
-    <h2>How It Works</h2>
-    <div class="pipeline">Observe → Decide → Policy → Intent Commit → Execute → Verify Intent → Audit</div>
-    <p>Every action passes through seven gates before touching the chain. The agent observes the position, decides what to do, checks policy, commits an intent hash, executes via KeeperHub MCP, verifies the hash matches, and logs to an append-only audit trail.</p>
-  </div>
-</section>
+<main class="wrap">
+  <header class="hero" id="simulator">
+    <div>
+      <div class="kicker">DoraHacks Agents Onchain · KeeperHub MCP</div>
+      <h1>Two autonomous agents keeping <em>Aave V3</em> positions alive.</h1>
+      <p class="hero-lead">Seven policy gates, SHA3-256 intent commitment before every transaction, and gas-cost-ranked rebalancing across Sepolia with zero operator gas cost.</p>
+      <div class="kpi-ledger">
+        <div class="kpi-cell"><div class="kpi-val">233</div><div class="kpi-lbl">Tests Passing</div></div>
+        <div class="kpi-cell"><div class="kpi-val">5</div><div class="kpi-lbl">On-Chain Txs</div></div>
+        <div class="kpi-cell"><div class="kpi-val">1,350</div><div class="kpi-lbl">Lines of Code</div></div>
+        <div class="kpi-cell"><div class="kpi-val">0 ETH</div><div class="kpi-lbl">Gas Cost</div></div>
+      </div>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/Saman-ghorayshi/keeperhub-sentinel">View Repository</a>
+        <a class="btn btn-ghost" href="#txs">Inspect Proof Txs</a>
+      </div>
+    </div>
 
-<section>
-  <div class="container">
-    <h2>Two Agents</h2>
-    <div class="cards">
+    <div class="sim-panel" role="region" aria-label="Interactive Aave V3 Health Factor and 7-Gate Simulator">
+      <div class="sim-hd"><span>Aave V3 Health Factor Simulator</span><span>7-Gate Policy</span></div>
+      <div class="sim-body">
+        <div class="hf-row">
+          <div>
+            <div style="font-family:var(--mono);font-size:10px;color:var(--dim);text-transform:uppercase">Health Factor</div>
+            <div class="hf-num" id="hfNum">2.18</div>
+          </div>
+          <span class="hf-badge" id="hfBadge">SAFE · MONITORING</span>
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><label for="ethSlider">ETH Spot Price</label><b id="ethPrice">$3,200</b></div>
+          <input id="ethSlider" type="range" min="1650" max="3400" step="25" value="3200">
+        </div>
+        <div class="action-box">
+          <strong id="actTitle">Decision: Hold Position (No Rebalance Required)</strong>
+          <span id="actDesc">Collateral ratio comfortably exceeds 1.50 safety floor.</span>
+        </div>
+        <div class="gates" id="gatesRow">
+          <div class="gate pass">Obs</div>
+          <div class="gate pass">Dec</div>
+          <div class="gate pass">Pol</div>
+          <div class="gate">Com</div>
+          <div class="gate">Exe</div>
+          <div class="gate">Ver</div>
+          <div class="gate pass">Aud</div>
+        </div>
+        <div class="intent-hash" id="intentHash">intent_sha3: 0x4f9a...idle (awaiting threshold trigger)</div>
+      </div>
+    </div>
+  </header>
+
+  <section id="agents">
+    <div class="sec-hd"><h2>Two Specialized Agents</h2><span class="sec-idx">SEC 01</span></div>
+    <p class="sub">Separation of responsibilities with independent kill switches, cooldowns, and one shared append-only audit trail.</p>
+    <div class="cards-2">
       <div class="card">
         <h3>Health Guardian</h3>
-        <p style="color:var(--dim);font-size:14px;margin-bottom:12px">sentinel.py — monitors Aave V3 health factor</p>
+        <div class="card-sub">sentinel.py &middot; Aave V3 Health Factor</div>
         <ul>
-          <li>Picks cheapest rebalance action by gas cost</li>
-          <li>Transfer 21k < withdraw 75k < supply 80k</li>
-          <li>Checks policy gates before executing</li>
-          <li>Commits intent hash before execution</li>
-          <li>Verifies hash matches after execution</li>
-          <li>Logs everything to shared audit trail</li>
+          <li>Ranks rebalance actions by gas cost (Transfer 21k &lt; Withdraw 75k &lt; Supply 80k)</li>
+          <li>Evaluates kill switch, allowlists, caps, and dynamic cooldowns</li>
+          <li>Commits SHA3-256 intent hash BEFORE execution</li>
+          <li>Recomputes and verifies hash AFTER execution</li>
+          <li>Writes immutable verdict record to shared audit log</li>
         </ul>
       </div>
       <div class="card">
         <h3>Gas Guardian</h3>
-        <p style="color:var(--dim);font-size:14px;margin-bottom:12px">gas_guardian.py — monitors wallet ETH balance</p>
+        <div class="card-sub">gas_guardian.py &middot; Wallet ETH Balance</div>
         <ul>
-          <li>Tops up from funded source wallet</li>
-          <li>Own cooldown and kill switch</li>
-          <li>Separate policy gates from Health Guardian</li>
-          <li>Shares the same audit trail</li>
-          <li>Logs warnings when balance is low</li>
+          <li>Monitors executor ETH runway continuously</li>
+          <li>Tops up automatically from funded source wallet</li>
+          <li>Independent cooldown and emergency kill switch</li>
+          <li>Isolated policy gates separate from Health Guardian</li>
+          <li>Logs low-balance warnings before transactions stall</li>
         </ul>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<section>
-  <div class="container">
-    <h2>What Makes It Different</h2>
-    <div class="diff">
-      <div class="diff-item">
-        <h3>Intent Commitment</h3>
-        <p>Before executing any action, the agent hashes the action, amount, target, and timestamp into a SHA3-256 intent hash. This hash is logged BEFORE execution. After execution, the hash is recomputed and verified. If the executed action differs from what was committed, the audit trail shows a mismatch.</p>
-      </div>
-      <div class="diff-item">
-        <h3>Cost-Optimized Decisions</h3>
-        <p>Instead of always defaulting to "supply more collateral," the agent ranks candidate actions by gas cost and picks the cheapest one the wallet can afford. A transfer (21k gas) beats a withdraw (75k) beats a supply (80k) when all three would fix the health factor.</p>
-      </div>
-      <div class="diff-item">
-        <h3>Policy Engine</h3>
-        <p>Kill switch, chain allowlist, recipient allowlist, max amount cap, per-agent cooldowns, dynamic gas-aware cooldown scaling. Every gate logs a reason when it blocks.</p>
-      </div>
-      <div class="diff-item">
-        <h3>x402 Payment Endpoint</h3>
-        <p>server.py implements the x402 pay-per-execution protocol. POST /run with an X-Payment header triggers a sentinel cycle. No payment = 402 response with pricing. A KeeperHub surface the judges explicitly ask for.</p>
-      </div>
-      <div class="diff-item">
-        <h3>Web Dashboard</h3>
-        <p>Live dashboard at GET / showing health factor gauge, agent status cards, position info, execution pipeline, and audit trail table with tx hashes and intent verification status.</p>
-      </div>
+  <section>
+    <div class="sec-hd"><h2>Design Differentiators</h2><span class="sec-idx">SEC 02</span></div>
+    <div class="diff-grid" style="margin-top:16px">
+      <div class="diff-card"><h3>Intent Commitment</h3><p>Hashes action, amount, target, and timestamp into SHA3-256 before execution and verifies equality post-execution to catch drift.</p></div>
+      <div class="diff-card"><h3>Cost-Optimized Decisions</h3><p>Picks the cheapest action that restores health factor: 21k transfer beats 75k withdraw beats 80k collateral supply.</p></div>
+      <div class="diff-card"><h3>Policy Engine</h3><p>Kill switch, chain &amp; recipient allowlists, max amount cap, per-agent cooldowns, and gas-aware dynamic backoff.</p></div>
+      <div class="diff-card"><h3>x402 Payment Endpoint</h3><p><code>POST /run</code> implements pay-per-execution with <code>X-Payment</code>; missing payment cleanly returns HTTP <code>402</code> with pricing.</p></div>
+      <div class="diff-card"><h3>Live Web Dashboard</h3><p><code>GET /</code> serves health factor gauge, agent status cards, execution pipeline, and verified tx audit table.</p></div>
+      <div class="diff-card"><h3>233 Passing Tests</h3><p>Offline unit &amp; adversarial suite verifying policy blocks, gas ranking, x402 gating, and intent mismatch detection.</p></div>
     </div>
-  </div>
-</section>
+  </section>
 
-<section>
-  <div class="container">
-    <h2>Live Proof Transactions</h2>
-    <p style="margin-bottom:20px;color:var(--dim)">All executed through KeeperHub on Sepolia. All gas-sponsored (cost to operator: 0 ETH).</p>
-    <table>
-      <thead>
-        <tr><th>#</th><th>Description</th><th>Etherscan</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>1</td>
-          <td>WETH wrap via execute_contract_call</td>
-          <td><a href="https://sepolia.etherscan.io/tx/0x6b13f1290c8447ae6f14268fd280c2cb7acb2a22d9f712e52b727bf06b5feb82" target="_blank">0x6b13f1...</a></td>
-        </tr>
-        <tr>
-          <td>2</td>
-          <td>WETH approve for Aave V3 pool</td>
-          <td><a href="https://sepolia.etherscan.io/tx/0x1bdd8d323b442e627e5a1109a9d9b0cffaad60f6566ea2779d5edcdb17bdad00" target="_blank">0x1bdd8d...</a></td>
-        </tr>
-        <tr>
-          <td>3</td>
-          <td>Intent commit + execute + verify</td>
-          <td><a href="https://sepolia.etherscan.io/tx/0xd44f747594c2464a88a0d209dd81e5a73e234bd88f49e7bbcd1a5c394b5be5a8" target="_blank">0xd44f74...</a></td>
-        </tr>
-        <tr>
-          <td>4</td>
-          <td>Fresh live execute with intent verification</td>
-          <td><a href="https://sepolia.etherscan.io/tx/0x685d4dd773fba20f710b172c97f94104a0e1598c59c2c19749f930e512e76092" target="_blank">0x685d4d...</a></td>
-        </tr>
-        <tr>
-          <td>5</td>
-          <td>Earlier proof execution</td>
-          <td><a href="https://sepolia.etherscan.io/tx/0xefcf3b32f9b13658e990f492be5df9d552b123f2894931e1ae2e0b41f7b6521f" target="_blank">0xefcf3b...</a></td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-</section>
+  <section id="txs">
+    <div class="sec-hd"><h2>Live Proof Transactions</h2><span class="sec-idx">SEC 03</span></div>
+    <p class="sub">All five executed via KeeperHub MCP on Sepolia with gas sponsorship (0 ETH operator cost).</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Action Description</th><th>Sepolia Etherscan</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">01</td><td>WETH wrap via <code>execute_contract_call</code></td><td><a href="https://sepolia.etherscan.io/tx/0x6b13f1290c8447ae6f14268fd280c2cb7acb2a22d9f712e52b727bf06b5feb82" target="_blank" rel="noopener">0x6b13f1...feb82</a></td></tr>
+          <tr><td class="mono">02</td><td>WETH approve for Aave V3 pool</td><td><a href="https://sepolia.etherscan.io/tx/0x1bdd8d323b442e627e5a1109a9d9b0cffaad60f6566ea2779d5edcdb17bdad00" target="_blank" rel="noopener">0x1bdd8d...dad00</a></td></tr>
+          <tr><td class="mono">03</td><td>Intent commit + execute + verify</td><td><a href="https://sepolia.etherscan.io/tx/0xd44f747594c2464a88a0d209dd81e5a73e234bd88f49e7bbcd1a5c394b5be5a8" target="_blank" rel="noopener">0xd44f74...be5a8</a></td></tr>
+          <tr><td class="mono">04</td><td>Fresh live execute with intent verification</td><td><a href="https://sepolia.etherscan.io/tx/0x685d4dd773fba20f710b172c97f94104a0e1598c59c2c19749f930e512e76092" target="_blank" rel="noopener">0x685d4d...76092</a></td></tr>
+          <tr><td class="mono">05</td><td>Earlier proof execution</td><td><a href="https://sepolia.etherscan.io/tx/0xefcf3b32f9b13658e990f492be5df9d552b123f2894931e1ae2e0b41f7b6521f" target="_blank" rel="noopener">0xefcf3b...6521f</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 
-<section>
-  <div class="container">
-    <h2>Architecture</h2>
-    <img src="architecture.svg" alt="Sentinel architecture diagram" style="width:100%;max-width:900px;border-radius:8px;border:1px solid var(--border);margin:24px 0">
-  </div>
-</section>
+  <section>
+    <div class="sec-hd"><h2>System Architecture</h2><span class="sec-idx">FIG 04</span></div>
+    <div class="arch-frame" style="margin-top:16px">
+      <img src="./architecture.svg" alt="Sentinel two-agent architecture via KeeperHub MCP to Aave V3">
+    </div>
+  </section>
 
-<section>
-  <div class="container">
-    <h2>Onboarding Bounty</h2>
-    <p style="margin-bottom:16px">$1,000 split among 2 winners. We documented <span style="color:var(--green);font-weight:700">22 friction points</span> from real setup over 4 days. Each lists the problem, developer impact, and proposed fix.</p>
+  <section id="bounty">
+    <div class="sec-hd"><h2>Onboarding Bounty Findings</h2><span class="sec-idx">SEC 05</span></div>
+    <p class="sub">Documented <strong style="color:var(--brass)">22 real friction points</strong> across 4 days of live KeeperHub setup — each with problem statement, developer impact, and proposed fix.</p>
     <div class="card">
       <h3>Top Findings</h3>
       <ul>
-        <li>httpx proxy must be passed as kwarg, env vars alone don't work</li>
-        <li>API key format is undocumented (prefix, length, charset unknown)</li>
-        <li>No wallet balance check before protocol action</li>
-        <li>Gas estimation needs ETH but docs say "gas sponsored"</li>
-        <li>No webhook for execution status (must poll)</li>
-        <li>No health check endpoint for MCP server</li>
+        <li><code>httpx</code> proxy must be passed as kwarg; environment variables alone do not apply</li>
+        <li>API key format is undocumented (prefix, length, charset unspecified)</li>
+        <li>No wallet balance check prior to submitting protocol actions</li>
+        <li>Gas estimation requires ETH despite documentation stating gas sponsored</li>
+        <li>No execution status webhook (operators must poll continuously)</li>
+        <li>No health check endpoint exposed on the MCP server</li>
       </ul>
     </div>
-  </div>
-</section>
+  </section>
 
-<section>
-  <div class="container">
-    <h2>Quick Start</h2>
-    <pre><code>git clone https://github.com/Saman-ghorayshi/keeperhub-sentinel.git
+  <section id="quickstart">
+    <div class="sec-hd"><h2>Quick Start</h2><span class="sec-idx">OPS 06</span></div>
+    <div class="code-box" style="margin-top:14px">
+      <div class="code-bar"><span>shell // sentinel</span><button type="button" class="copy-btn" id="cpQuick">Copy</button></div>
+<pre id="quickCmd">git clone https://github.com/Saman-ghorayshi/keeperhub-sentinel.git
 cd keeperhub-sentinel
 pip install -r requirements.txt
 
-# Set up .env
-echo "KEEPERHUB_API_KEY=kh_..." > .env
-echo "WALLET_ADDRESS=0x..." >> .env
-echo "NETWORK=11155111" >> .env
+# Configure .env
+echo "KEEPERHUB_API_KEY=kh_..." &gt; .env
+echo "WALLET_ADDRESS=0x..." &gt;&gt; .env
+echo "NETWORK=11155111" &gt;&gt; .env
 
-# Run a single cycle
-python sentinel.py run --once
+python sentinel.py run --once          # run single cycle
+python server.py --mock --port 9876    # launch web dashboard
+python -m pytest -v                    # 233 tests</pre>
+    </div>
+  </section>
+</main>
 
-# Start the dashboard
-python server.py --mock --port 9876
-
-# Run tests
-python -m pytest -v</code></pre>
-  </div>
-</section>
-
-<footer>
-  <div class="container">
-    <a href="https://github.com/Saman-ghorayshi/keeperhub-sentinel">GitHub</a>
-    <a href="https://app.keeperhub.com">KeeperHub</a>
-    <a href="https://dorahacks.io/hackathon/agents-onchain">DoraHacks Agents Onchain</a>
-    <br><br>
-    Built for DoraHacks Agents Onchain Hackathon · 2026
+<footer class="wrap">
+  <div>Sentinel // DoraHacks Agents Onchain Hackathon · 2026</div>
+  <div>
+    <a href="https://github.com/Saman-ghorayshi/keeperhub-sentinel">GitHub</a> &middot;
+    <a href="https://app.keeperhub.com">KeeperHub</a> &middot;
+    <a href="https://dorahacks.io/hackathon/agents-onchain">DoraHacks</a>
   </div>
 </footer>
 
+<script>
+  const root = document.documentElement;
+  const themeBtn = document.getElementById("themeBtn");
+  const saved = localStorage.getItem("sentinel-theme");
+  if (saved === "light" || saved === "dark") root.dataset.theme = saved;
+  function syncTheme() { themeBtn.textContent = root.dataset.theme === "dark" ? "Paper" : "Vault"; }
+  syncTheme();
+  themeBtn.addEventListener("click", () => {
+    const next = root.dataset.theme === "dark" ? "light" : "dark";
+    root.dataset.theme = next;
+    localStorage.setItem("sentinel-theme", next);
+    syncTheme();
+  });
+
+  document.getElementById("cpQuick").addEventListener("click", function() {
+    const el = document.getElementById("quickCmd");
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(el.innerText).then(() => {
+      this.textContent = "Copied";
+      setTimeout(() => { this.textContent = "Copy"; }, 1200);
+    });
+  });
+
+  function fakeHash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const hex = (h >>> 0).toString(16).padStart(8, "0");
+    return "0x" + hex + "c9a4" + ((h * 31) >>> 0).toString(16).padStart(8, "0") + "7e2b" + hex.slice(0, 6);
+  }
+
+  const slider = document.getElementById("ethSlider");
+  function updateSim() {
+    const eth = Number(slider.value);
+    const hf = Number(((eth / 3200) * 2.18).toFixed(2));
+    document.getElementById("ethPrice").textContent = "$" + eth.toLocaleString();
+    const hfEl = document.getElementById("hfNum");
+    const badge = document.getElementById("hfBadge");
+    const actT = document.getElementById("actTitle");
+    const actD = document.getElementById("actDesc");
+    const gates = document.querySelectorAll("#gatesRow .gate");
+    const hashEl = document.getElementById("intentHash");
+
+    hfEl.textContent = hf.toFixed(2);
+    if (hf >= 1.55) {
+      hfEl.className = "hf-num";
+      badge.className = "hf-badge";
+      badge.textContent = "SAFE · MONITORING";
+      actT.textContent = "Decision: Hold Position (No Rebalance Required)";
+      actD.textContent = "Health factor sits cleanly above the 1.50 protection floor.";
+      gates.forEach((g, i) => g.className = "gate" + ([0,1,2,6].includes(i) ? " pass" : ""));
+      hashEl.textContent = "intent_sha3: idle (no state-changing action queued)";
+    } else if (hf >= 1.25) {
+      hfEl.className = "hf-num warn";
+      badge.className = "hf-badge warn";
+      badge.textContent = "REBALANCE · 21K GAS";
+      actT.textContent = "Decision: Transfer Collateral (Cheapest · 21k Gas)";
+      actD.textContent = "21k transfer beats 75k withdraw & 80k supply to lift HF back above 1.60.";
+      gates.forEach((g, i) => g.className = "gate" + (i < 6 ? " fire" : " pass"));
+      hashEl.textContent = "intent_sha3: " + fakeHash("transfer|" + eth + "|21000") + "  [COMMITTED == VERIFIED]";
+    } else {
+      hfEl.className = "hf-num crit";
+      badge.className = "hf-badge crit";
+      badge.textContent = "URGENT · 80K SUPPLY";
+      actT.textContent = "Decision: Emergency Aave V3 Supply (80k Gas)";
+      actD.textContent = "Critical proximity to liquidation (1.00). Policy gates approved emergency top-up.";
+      gates.forEach((g) => g.className = "gate pass");
+      hashEl.textContent = "intent_sha3: " + fakeHash("supply|" + eth + "|80000") + "  [EXECUTED · 0 ETH FEE]";
+    }
+  }
+  slider.addEventListener("input", updateSim);
+  updateSim();
+</script>
 </body>
 </html>
