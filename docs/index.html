@@ -256,24 +256,29 @@
           </div>
           <span class="hf-badge" id="hfBadge">SAFE · MONITORING</span>
         </div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--dim);margin:-6px 0 10px">1.0 ETH collateral · 82.5% LT · 1,210 USDC debt · HF = (1.0 × ETH × 0.825) / 1,210</div>
         <div class="slider-row">
-          <div class="slider-head"><label for="ethSlider">ETH Spot Price</label><b id="ethPrice">$3,200</b></div>
-          <input id="ethSlider" type="range" min="1650" max="3400" step="25" value="3200">
+          <div class="slider-head"><label for="ethSlider">ETH Spot Price</label><b id="ethPrice">$2,800</b></div>
+          <input id="ethSlider" type="range" min="1100" max="3600" step="25" value="2800">
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+          <button type="button" id="killSwBtn" style="font-family:var(--mono);font-size:10.5px;padding:5px 10px;border-radius:4px;border:1px solid var(--line-strong);background:var(--paper-2);color:var(--ink);cursor:pointer">Engage Kill Switch</button>
+          <button type="button" id="cooldownBtn" style="font-family:var(--mono);font-size:10.5px;padding:5px 10px;border-radius:4px;border:1px solid var(--line-strong);background:var(--paper-2);color:var(--ink);cursor:pointer">Simulate Cooldown</button>
         </div>
         <div class="action-box">
           <strong id="actTitle">Decision: Hold Position (No Rebalance Required)</strong>
           <span id="actDesc">Collateral ratio comfortably exceeds 1.50 safety floor.</span>
         </div>
         <div class="gates" id="gatesRow">
-          <div class="gate pass">Obs</div>
-          <div class="gate pass">Dec</div>
-          <div class="gate pass">Pol</div>
-          <div class="gate">Com</div>
-          <div class="gate">Exe</div>
-          <div class="gate">Ver</div>
-          <div class="gate pass">Aud</div>
+          <div class="gate pass" title="kill_switch == False">KILL_SW</div>
+          <div class="gate pass" title="chain in chain_allowlist">CHAIN_OK</div>
+          <div class="gate pass" title="elapsed >= cooldown_seconds">COOLDOWN</div>
+          <div class="gate pass" title="recipient in allowlist">RECIP_OK</div>
+          <div class="gate pass" title="amount <= max_amount_wei">MAX_AMT</div>
+          <div class="gate pass" title="native balance covers gas">GAS_CAP</div>
+          <div class="gate pass" title="committed == verified hash">INTENT_EQ</div>
         </div>
-        <div class="intent-hash" id="intentHash">intent_sha3: 0x4f9a...idle (awaiting threshold trigger)</div>
+        <div class="intent-hash" id="intentHash" style="word-break:break-all">intent_sha256 (browser preview; sentinel.py uses SHA3-256): idle</div>
       </div>
     </div>
   </header>
@@ -338,7 +343,7 @@
 
   <section>
     <div class="sec-hd"><h2>System Architecture</h2><span class="sec-idx">FIG 04</span></div>
-    <div class="arch-frame" style="margin-top:16px">
+    <div class="arch-frame" style="margin-top:16px;background:#faf7f2">
       <img src="./architecture.svg" alt="Sentinel two-agent architecture via KeeperHub MCP to Aave V3">
     </div>
   </section>
@@ -411,20 +416,37 @@ python -m pytest -v                    # 233 tests</pre>
     });
   });
 
-  function fakeHash(str) {
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 16777619);
+  let killSwitchOn = false;
+  let cooldownOn = false;
+  const killBtn = document.getElementById("killSwBtn");
+  const coolBtn = document.getElementById("cooldownBtn");
+  let hashSeq = 0;
+
+  async function realSha256Hex(str) {
+    if (window.crypto && crypto.subtle) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+      return "0x" + Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
     }
-    const hex = (h >>> 0).toString(16).padStart(8, "0");
-    return "0x" + hex + "c9a4" + ((h * 31) >>> 0).toString(16).padStart(8, "0") + "7e2b" + hex.slice(0, 6);
+    return "unavailable (insecure context)";
+  }
+
+  function setGateState(gates, idx, cls) {
+    if (gates[idx]) gates[idx].className = "gate " + cls;
+  }
+
+  function styleToggle(btn, active, labelOff, labelOn) {
+    btn.textContent = active ? labelOn : labelOff;
+    btn.style.background = active ? "rgba(185,28,28,.16)" : "var(--paper-2)";
+    btn.style.borderColor = active ? "#b91c1c" : "var(--line-strong)";
+    btn.style.color = active ? "#b91c1c" : "var(--ink)";
+    btn.style.fontWeight = active ? "700" : "400";
   }
 
   const slider = document.getElementById("ethSlider");
-  function updateSim() {
+  async function updateSim() {
+    const seq = ++hashSeq;
     const eth = Number(slider.value);
-    const hf = Number(((eth / 3200) * 2.18).toFixed(2));
+    const hf = eth <= 0 ? 0 : Number(((1.0 * eth * 0.825) / 1210).toFixed(2));
     document.getElementById("ethPrice").textContent = "$" + eth.toLocaleString();
     const hfEl = document.getElementById("hfNum");
     const badge = document.getElementById("hfBadge");
@@ -434,32 +456,81 @@ python -m pytest -v                    # 233 tests</pre>
     const hashEl = document.getElementById("intentHash");
 
     hfEl.textContent = hf.toFixed(2);
-    if (hf >= 1.55) {
+    gates.forEach((g) => g.className = "gate pass");
+    if (killSwitchOn) setGateState(gates, 0, "veto");
+    if (cooldownOn) setGateState(gates, 2, "veto");
+
+    if (hf < 1.0) {
+      hfEl.className = "hf-num crit";
+      badge.className = "hf-badge crit";
+      badge.textContent = "LIQUIDATABLE · HF < 1.00";
+      actT.textContent = "Decision: Position Breached Liquidation Floor";
+      actD.textContent = "HF is below 1.00 — autonomous rebalance cannot retroactively undo liquidation. Check policy alerts and repay debt manually.";
+      setGateState(gates, 4, "veto");
+      setGateState(gates, 6, "veto");
+      hashEl.textContent = "intent_sha256 (browser preview; sentinel.py uses SHA3-256): halted — position liquidatable (HF " + hf.toFixed(2) + ")";
+      return;
+    }
+
+    if (hf >= 1.50) {
       hfEl.className = "hf-num";
       badge.className = "hf-badge";
       badge.textContent = "SAFE · MONITORING";
       actT.textContent = "Decision: Hold Position (No Rebalance Required)";
       actD.textContent = "Health factor sits cleanly above the 1.50 protection floor.";
-      gates.forEach((g, i) => g.className = "gate" + ([0,1,2,6].includes(i) ? " pass" : ""));
-      hashEl.textContent = "intent_sha3: idle (no state-changing action queued)";
-    } else if (hf >= 1.25) {
+      hashEl.textContent = "intent_sha256 (browser preview; sentinel.py uses SHA3-256): idle (no state-changing action queued)";
+      return;
+    }
+
+    const action = hf >= 1.25 ? "transfer" : "supply";
+    const gas = action === "transfer" ? 21000 : 80000;
+    const payload = action + "|" + eth + "|" + gas + "|hf=" + hf.toFixed(2);
+    const digest = await realSha256Hex(payload);
+    if (seq !== hashSeq) return;
+
+    if (killSwitchOn || cooldownOn) {
+      const reasons = [];
+      if (killSwitchOn) reasons.push("kill switch engaged");
+      if (cooldownOn) reasons.push("cooldown active");
+      hfEl.className = "hf-num crit";
+      badge.className = "hf-badge crit";
+      badge.textContent = "VETOED BY POLICY";
+      actT.textContent = "Decision: Action VETOED by Policy";
+      actD.textContent = "evaluate_policy() blocked " + action + " (" + gas.toLocaleString() + " gas): " + reasons.join(" + ") + ".";
+      setGateState(gates, 6, "");
+      hashEl.textContent = "intent_sha256: [BLOCKED: " + reasons.join("; ") + "] · preview=" + digest;
+      return;
+    }
+
+    if (action === "transfer") {
       hfEl.className = "hf-num warn";
       badge.className = "hf-badge warn";
       badge.textContent = "REBALANCE · 21K GAS";
       actT.textContent = "Decision: Transfer Collateral (Cheapest · 21k Gas)";
-      actD.textContent = "21k transfer beats 75k withdraw & 80k supply to lift HF back above 1.60.";
-      gates.forEach((g, i) => g.className = "gate" + (i < 6 ? " fire" : " pass"));
-      hashEl.textContent = "intent_sha3: " + fakeHash("transfer|" + eth + "|21000") + "  [COMMITTED == VERIFIED]";
+      actD.textContent = "21k transfer beats 75k withdraw & 80k supply to lift HF back above 1.50.";
+      gates.forEach((g, i) => g.className = "gate " + (i < 6 ? "fire" : "pass"));
+      hashEl.textContent = "intent_sha256 (browser preview; sentinel.py uses SHA3-256): " + digest + "  [SIMULATED]";
     } else {
       hfEl.className = "hf-num crit";
       badge.className = "hf-badge crit";
       badge.textContent = "URGENT · 80K SUPPLY";
       actT.textContent = "Decision: Emergency Aave V3 Supply (80k Gas)";
-      actD.textContent = "Critical proximity to liquidation (1.00). Policy gates approved emergency top-up.";
+      actD.textContent = "Close to 1.00 liquidation floor. All 7 policy gates passed in preview.";
       gates.forEach((g) => g.className = "gate pass");
-      hashEl.textContent = "intent_sha3: " + fakeHash("supply|" + eth + "|80000") + "  [EXECUTED · 0 ETH FEE]";
+      hashEl.textContent = "intent_sha256 (browser preview; sentinel.py uses SHA3-256): " + digest + "  [SIMULATED]";
     }
   }
+
+  killBtn.addEventListener("click", () => {
+    killSwitchOn = !killSwitchOn;
+    styleToggle(killBtn, killSwitchOn, "Engage Kill Switch", "Kill Switch ENGAGED");
+    updateSim();
+  });
+  coolBtn.addEventListener("click", () => {
+    cooldownOn = !cooldownOn;
+    styleToggle(coolBtn, cooldownOn, "Simulate Cooldown", "Cooldown ACTIVE");
+    updateSim();
+  });
   slider.addEventListener("input", updateSim);
   updateSim();
 </script>
