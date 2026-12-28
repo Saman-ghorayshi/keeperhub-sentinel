@@ -14,6 +14,10 @@ An autonomous agent system that keeps an Aave V3 lending position alive without 
 
 Built on [KeeperHub](https://app.keeperhub.com) MCP. Submitted to the DoraHacks Agents Onchain Hackathon.
 
+<p align="center">
+  <img src="docs/preview.png" alt="Sentinel institutional DeFi risk broadsheet and 7-gate simulator" width="860">
+</p>
+
 ## Why this exists
 
 When an AI agent manages a DeFi position, the hard part is not deciding what to
