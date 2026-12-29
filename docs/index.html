@@ -235,9 +235,9 @@
       <h1>Two autonomous agents keeping <em>Aave V3</em> positions alive.</h1>
       <p class="hero-lead">Seven policy gates, SHA3-256 intent commitment before every transaction, and gas-cost-ranked rebalancing across Sepolia with zero operator gas cost.</p>
       <div class="kpi-ledger">
-        <div class="kpi-cell"><div class="kpi-val">233</div><div class="kpi-lbl">Tests Passing</div></div>
+        <div class="kpi-cell"><div class="kpi-val">SHA3-256</div><div class="kpi-lbl">Intent Commit</div></div>
         <div class="kpi-cell"><div class="kpi-val">5</div><div class="kpi-lbl">On-Chain Txs</div></div>
-        <div class="kpi-cell"><div class="kpi-val">1,350</div><div class="kpi-lbl">Lines of Code</div></div>
+        <div class="kpi-cell"><div class="kpi-val">7</div><div class="kpi-lbl">Policy Gates</div></div>
         <div class="kpi-cell"><div class="kpi-val">0 ETH</div><div class="kpi-lbl">Gas Cost</div></div>
       </div>
       <div class="cta">
@@ -247,7 +247,7 @@
     </div>
 
     <div class="sim-panel" role="region" aria-label="Interactive Aave V3 Health Factor and 7-Gate Simulator">
-      <div class="sim-hd"><span>Aave V3 Health Factor Simulator</span><span>7-Gate Policy</span></div>
+      <div class="sim-hd"><span>Aave V3 Policy Walkthrough (Browser Sim)</span><span>7-Gate Policy</span></div>
       <div class="sim-body">
         <div class="hf-row">
           <div>
@@ -320,7 +320,7 @@
       <div class="diff-card"><h3>Policy Engine</h3><p>Kill switch, chain &amp; recipient allowlists, max amount cap, per-agent cooldowns, and gas-aware dynamic backoff.</p></div>
       <div class="diff-card"><h3>x402 Payment Endpoint</h3><p><code>POST /run</code> implements pay-per-execution with <code>X-Payment</code>; missing payment cleanly returns HTTP <code>402</code> with pricing.</p></div>
       <div class="diff-card"><h3>Live Web Dashboard</h3><p><code>GET /</code> serves health factor gauge, agent status cards, execution pipeline, and verified tx audit table.</p></div>
-      <div class="diff-card"><h3>233 Passing Tests</h3><p>Offline unit &amp; adversarial suite verifying policy blocks, gas ranking, x402 gating, and intent mismatch detection.</p></div>
+      <div class="diff-card"><h3>Offline Policy Guardrails</h3><p>Unit and adversarial checks covering policy blocks, gas ranking, x402 gating, and intent mismatch detection before live execution.</p></div>
     </div>
   </section>
 
@@ -379,7 +379,7 @@ echo "NETWORK=11155111" &gt;&gt; .env
 
 python sentinel.py run --once          # run single cycle
 python server.py --mock --port 9876    # launch web dashboard
-python -m pytest -v                    # 233 tests</pre>
+python -m pytest -v</pre>
     </div>
   </section>
 </main>
